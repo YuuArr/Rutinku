@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.text.Html
 import android.view.View
@@ -109,11 +108,10 @@ class DetailKelompokActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         val filter = IntentFilter("com.todolist.UPDATE_DETAIL")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiverUpdateDetail, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(receiverUpdateDetail, filter)
-        }
+        // Broadcast internal aplikasi: tidak boleh diterima dari aplikasi lain
+        ContextCompat.registerReceiver(
+            this, receiverUpdateDetail, filter, ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     override fun onStop() {

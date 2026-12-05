@@ -24,26 +24,35 @@ class SinyalSelesaiReceiver : BroadcastReceiver() {
             if (idKegiatan != -1) {
                 DataTugas.tampilkanNotifikasiKelompok(context, idKelompok, idDicoret = idKegiatan)
 
+                // goAsync: beri tahu sistem bahwa receiver masih bekerja selama jeda animasi coret,
+                // agar proses tidak dimatikan sebelum status selesai tersimpan
+                val hasilTertunda = goAsync()
                 Handler(Looper.getMainLooper()).postDelayed({
-                    val kelompok = DataTugas.daftarKelompok.find { it.id == idKelompok }
-                    if (kelompok != null) {
-                        val kegiatan = kelompok.daftarKegiatan.find { it.id == idKegiatan }
-                        kegiatan?.selesai = true
+                    try {
+                        // Muat ulang: data bisa berubah selama jeda
+                        DataTugas.muatData(context)
+                        val kelompok = DataTugas.daftarKelompok.find { it.id == idKelompok }
+                        if (kelompok != null) {
+                            val kegiatan = kelompok.daftarKegiatan.find { it.id == idKegiatan }
+                            kegiatan?.selesai = true
 
-                        if (kelompok.daftarKegiatan.all { it.selesai || it.tidakSelesai }) {
-                            kelompok.isNotifAktif = false
-                            kelompok.waktuKadaluarsa = null
+                            if (kelompok.daftarKegiatan.all { it.selesai || it.tidakSelesai }) {
+                                kelompok.isNotifAktif = false
+                                kelompok.waktuKadaluarsa = null
+                            }
+
+                            DataTugas.simpanData(context)
+                            DataTugas.tampilkanNotifikasiKelompok(context, idKelompok)
+
+                            // Kirim sinyal agar DetailKelompokActivity langsung ter-refresh
+                            val intentUpdate = Intent("com.todolist.UPDATE_DETAIL").apply {
+                                setPackage(context.packageName)
+                                putExtra("ID_KELOMPOK", idKelompok)
+                            }
+                            context.sendBroadcast(intentUpdate)
                         }
-
-                        DataTugas.simpanData(context)
-                        DataTugas.tampilkanNotifikasiKelompok(context, idKelompok)
-
-                        // Kirim sinyal agar DetailKelompokActivity langsung ter-refresh
-                        val intentUpdate = Intent("com.todolist.UPDATE_DETAIL").apply {
-                            setPackage(context.packageName)
-                            putExtra("ID_KELOMPOK", idKelompok)
-                        }
-                        context.sendBroadcast(intentUpdate)
+                    } finally {
+                        hasilTertunda.finish()
                     }
                 }, 1500)
             }

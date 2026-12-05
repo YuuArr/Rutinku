@@ -11,7 +11,6 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.provider.Settings
 import android.text.Html
 import android.transition.AutoTransition
@@ -77,29 +76,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 2. Izin Alarm Presisi agar jadwal pukul 00:00 berjalan tepat waktu (Android 12+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            if (!alarmManager.canScheduleExactAlarms()) {
-                try {
-                    val intentAlarm = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                        data = Uri.parse("package:$packageName")
-                    }
-                    startActivity(intentAlarm)
-                } catch (_: Exception) { }
-            }
-        }
-
-        // 3. Izin bebas pembatasan baterai agar proses latar belakang tidak dihentikan HP
-        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-        if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
-            try {
-                val intentBaterai = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:$packageName")
-                }
-                startActivity(intentBaterai)
-            } catch (_: Exception) { }
-        }
+        // 2. Izin Alarm Presisi (Android 12+): jelaskan dulu lewat dialog, cukup sekali
+        tawarkanIzinAlarmPresisi()
 
         DataTugas.pastikanSaluranNotifikasiAda(this)
         DataTugas.jadwalkanPengecekanTengahMalam(this)
@@ -136,6 +114,32 @@ class MainActivity : AppCompatActivity() {
         DataTugas.jalankanResetHarianBilaPerlu(this, dariAlarmTengahMalam = false)
         DataTugas.muatData(this)
         renderKelompokDiLayar()
+    }
+
+    private fun tawarkanIzinAlarmPresisi() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        if (alarmManager.canScheduleExactAlarms()) return
+
+        val prefs = getSharedPreferences("SetelanIzin", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("SUDAH_TAWARKAN_ALARM", false)) return
+        prefs.edit().putBoolean("SUDAH_TAWARKAN_ALARM", true).apply()
+
+        AlertDialog.Builder(this)
+            .setTitle("Izinkan alarm tepat waktu?")
+            .setMessage(
+                "Agar pengingat kegiatan dan reset harian pukul 00:00 berbunyi tepat waktu, " +
+                    "aplikasi butuh izin \"Alarm & pengingat\". Tanpa izin ini pengingat bisa terlambat beberapa menit."
+            )
+            .setPositiveButton("Buka Pengaturan") { _, _ ->
+                try {
+                    startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))
+                    )
+                } catch (_: Exception) { }
+            }
+            .setNegativeButton("Nanti", null)
+            .show()
     }
 
     private fun perbaruiTemaTombolTambah() {

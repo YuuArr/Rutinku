@@ -52,6 +52,7 @@ data class KelompokTugas(
 object DataTugas {
     var daftarKelompok = mutableListOf<KelompokTugas>()
     const val CHANNEL_ID_PRIORITAS = "tugas_kilat_prioritas_v2"
+    const val CHANNEL_ID_PENGINGAT = "pengingat_jam_mulai"
 
     private val paletWarnaKartuTerang = listOf(
         "#F5D5F5", // 0: Lavender Pink
@@ -299,7 +300,51 @@ object DataTugas {
                 setShowBadge(true)
             }
             manager.createNotificationChannel(channel)
+
+            // Saluran terpisah untuk pengingat jam mulai: muncul sebagai heads-up dengan suara & getar
+            val channelPengingat = NotificationChannel(
+                CHANNEL_ID_PENGINGAT,
+                "Pengingat Jam Mulai",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Memberi tahu saat jam mulai sebuah kegiatan tiba"
+                enableVibration(true)
+            }
+            manager.createNotificationChannel(channelPengingat)
         }
+    }
+
+    /** Notifikasi heads-up saat jam mulai kegiatan tiba. */
+    fun tampilkanPengingatMulai(context: Context, kelompok: KelompokTugas, kegiatan: ItemKegiatan?, namaKegiatan: String) {
+        pastikanSaluranNotifikasiAda(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val intentBuka = Intent(context, DetailKelompokActivity::class.java).apply {
+            putExtra("ID_KELOMPOK", kelompok.id)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val idNotif = java.util.Objects.hash("pengingat", kelompok.id, kegiatan?.id ?: 0)
+        val pendingBuka = PendingIntent.getActivity(
+            context, idNotif, intentBuka,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notifikasi = NotificationCompat.Builder(context, CHANNEL_ID_PENGINGAT)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("⏰ Waktunya: $namaKegiatan")
+            .setContentText(kelompok.judul)
+            .setContentIntent(pendingBuka)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(idNotif, notifikasi)
+        } catch (_: SecurityException) { }
     }
 
     fun tampilkanNotifikasiKelompok(context: Context, idKelompok: Int, idDicoret: Int = -1) {

@@ -260,6 +260,7 @@
 
             <ImageView
                 android:id="@+id/ikonResetDetail"
+                android:contentDescription="Reset semua kegiatan"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:layout_gravity="center"
@@ -279,6 +280,7 @@
 
             <ImageView
                 android:id="@+id/ikonEditDetail"
+                android:contentDescription="Edit kelompok"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:layout_gravity="center"

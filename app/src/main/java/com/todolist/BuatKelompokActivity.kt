@@ -407,7 +407,7 @@ class BuatKelompokActivity : AppCompatActivity() {
         tombolJam.setOnClickListener {
             val kalender = Calendar.getInstance()
             TimePickerDialog(this, { _, jam, menit ->
-                tombolJam.text = String.format("%02d:%02d", jam, menit)
+                tombolJam.text = String.format(java.util.Locale.ROOT, "%02d:%02d", jam, menit)
                 tombolDurasi.visibility = View.VISIBLE
             }, kalender.get(Calendar.HOUR_OF_DAY), kalender.get(Calendar.MINUTE), true).show()
         }

@@ -48,6 +48,7 @@
                 <ImageView
                     android:layout_width="11dp"
                     android:layout_height="11dp"
+                    android:contentDescription="@null"
                     android:src="@android:drawable/ic_menu_recent_history"
                     app:tint="@color/teks_sekunder" />
 

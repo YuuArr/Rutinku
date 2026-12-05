@@ -174,7 +174,7 @@ object DataTugas {
         val menit = parts[1].toIntOrNull() ?: return jamMulai
 
         val jamAkhir = (jam + durasiJam) % 24
-        return String.format("%02d:%02d", jamAkhir, menit)
+        return String.format(Locale.ROOT, "%02d:%02d", jamAkhir, menit)
     }
 
     fun simpanData(context: Context) {
@@ -340,33 +340,31 @@ object DataTugas {
     }
 
     fun pastikanSaluranNotifikasiAda(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            // Hapus saluran lama jika masih ada agar sistem memakai saluran prioritas tertinggi yang baru
-            manager.deleteNotificationChannel("tugas_kilat_channel")
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Hapus saluran lama jika masih ada agar sistem memakai saluran prioritas tertinggi yang baru
+        manager.deleteNotificationChannel("tugas_kilat_channel")
 
-            val channel = NotificationChannel(
-                CHANNEL_ID_PRIORITAS,
-                "Tugas Prioritas Utama",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Menampilkan daftar tugas di posisi paling atas panel notifikasi"
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
-                setShowBadge(true)
-            }
-            manager.createNotificationChannel(channel)
-
-            // Saluran terpisah untuk pengingat jam mulai: muncul sebagai heads-up dengan suara & getar
-            val channelPengingat = NotificationChannel(
-                CHANNEL_ID_PENGINGAT,
-                "Pengingat Jam Mulai",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Memberi tahu saat jam mulai sebuah kegiatan tiba"
-                enableVibration(true)
-            }
-            manager.createNotificationChannel(channelPengingat)
+        val channel = NotificationChannel(
+            CHANNEL_ID_PRIORITAS,
+            "Tugas Prioritas Utama",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Menampilkan daftar tugas di posisi paling atas panel notifikasi"
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            setShowBadge(true)
         }
+        manager.createNotificationChannel(channel)
+
+        // Saluran terpisah untuk pengingat jam mulai: muncul sebagai heads-up dengan suara & getar
+        val channelPengingat = NotificationChannel(
+            CHANNEL_ID_PENGINGAT,
+            "Pengingat Jam Mulai",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Memberi tahu saat jam mulai sebuah kegiatan tiba"
+            enableVibration(true)
+        }
+        manager.createNotificationChannel(channelPengingat)
     }
 
     /** Notifikasi heads-up saat jam mulai kegiatan tiba. */

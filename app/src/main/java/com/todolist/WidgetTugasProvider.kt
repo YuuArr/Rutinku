@@ -5,12 +5,14 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.graphics.ColorUtils
 import java.util.Calendar
 
 class WidgetTugasProvider : AppWidgetProvider() {
@@ -80,6 +82,7 @@ class WidgetTugasProvider : AppWidgetProvider() {
             val totalKeg = kelompok?.kegiatanHariIni()?.size ?: 0
             val selesaiKeg = kelompok?.kegiatanHariIni()?.count { it.selesai } ?: 0
             val kegiatanTampilCount = if (sembunyiSelesai) (totalKeg - selesaiKeg) else totalKeg
+            val persenSelesai = if (totalKeg > 0) selesaiKeg * 100 / totalKeg else 0
 
             // Intent buka detail saat judul diklik
             val intentBuka = if (kelompok != null) {
@@ -197,6 +200,18 @@ class WidgetTugasProvider : AppWidgetProvider() {
                         setPendingIntentTemplate(R.id.listWidgetKegiatan, pendingTemplate)
                     }
                 }
+            }
+
+            // Bilah progres hari ini (warna mengikuti teks widget di Android 12+)
+            val idProgres = if (modeKecil) R.id.progresWidgetKecil else R.id.progresWidgetBesar
+            views.setProgressBar(idProgres, 100, persenSelesai, false)
+            views.setViewVisibility(idProgres, if (totalKeg > 0) View.VISIBLE else View.GONE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setColorStateList(idProgres, "setProgressTintList", ColorStateList.valueOf(warnaTeks))
+                views.setColorStateList(
+                    idProgres, "setProgressBackgroundTintList",
+                    ColorStateList.valueOf(ColorUtils.setAlphaComponent(warnaTeks, 0x40))
+                )
             }
 
             appWidgetManager.updateAppWidget(appWidgetId, views)

@@ -73,6 +73,18 @@
         <activity android:name=".DetailKelompokActivity" android:exported="false" />
         <activity android:name=".StatistikActivity" android:exported="false" />
 
+        <!-- Ubin Pengaturan Cepat (Quick Settings) -->
+        <service
+            android:name=".TileRutinku"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_rutinku"
+            android:label="Rutinku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
     </application>
 
 </manifest>

@@ -30,4 +30,14 @@
         android:ellipsize="end"
         style="@style/TextAppearance.Compat.Notification.Info" />
 
+    <ProgressBar
+        android:id="@+id/progresNotifRingkas"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginTop="6dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/progres_bar_rutinku" />
+
 </LinearLayout>

@@ -90,6 +90,7 @@ object DataTugas {
     const val ALARM_TUNDA = "TUNDA"
     const val AKSI_TUNDA = "AKSI_TUNDA"
     const val AKSI_SELESAI = "AKSI_SELESAI"
+    private const val AKSI_SELESAI_BERIKUTNYA = "AKSI_SELESAI_BERIKUTNYA"
 
     const val MENIT_TUNDA = 10
     const val MENIT_MENJELANG_BATAS = 15
@@ -706,9 +707,13 @@ object DataTugas {
             "$jumlahTersisa tersisa • $jumlahSelesai selesai • $jumlahTidakSelesai tidak selesai"
         )
 
+        val persenSelesai = if (kegiatanHariIni.isNotEmpty()) jumlahSelesai * 100 / kegiatanHariIni.size else 0
+        tampilanRingkas.setProgressBar(R.id.progresNotifRingkas, 100, persenSelesai, false)
+
         val tampilanPenuh = RemoteViews(context.packageName, R.layout.layout_wadah_notifikasi)
         tampilanPenuh.removeAllViews(R.id.wadahTugas)
         tampilanPenuh.setTextViewText(R.id.teksJudulWadah, "📝 ${kelompok.judul}")
+        tampilanPenuh.setProgressBar(R.id.progresNotifPenuh, 100, persenSelesai, false)
 
         for (kegiatan in kegiatanAktif) {
             val tampilanBaris = RemoteViews(context.packageName, R.layout.layout_notifikasi_kustom)
@@ -770,6 +775,18 @@ object DataTugas {
             .setOngoing(true)
             .setDeleteIntent(pendingBangkit)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+
+        // Tombol cepat: tandai kegiatan berikutnya (paling atas yang belum beres) sebagai selesai
+        val berikutnya = kegiatanAktif.firstOrNull { it.id != idDicoret }
+        if (berikutnya != null) {
+            val namaBerikutnya = berikutnya.teks.replace(Regex("^\\[.*?\\]\\s*"), "")
+            val pendingBerikutnya = PendingIntent.getBroadcast(
+                context, kodeJenis(AKSI_SELESAI_BERIKUTNYA, idKelompok, 0),
+                intentPengingat(context, AKSI_SELESAI, idKelompok, berikutnya.id, namaBerikutnya),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "✓ Selesai: ${namaBerikutnya.take(24)}", pendingBerikutnya)
+        }
 
         try {
             notificationManager.notify(idKelompok, builder.build())

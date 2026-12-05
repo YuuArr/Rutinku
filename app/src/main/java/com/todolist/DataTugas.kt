@@ -20,7 +20,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
+import android.util.Log
 import com.google.gson.Gson
+import com.google.gson.JsonParseException
 import com.google.gson.reflect.TypeToken
 import java.util.Calendar
 import kotlin.math.abs
@@ -174,12 +176,52 @@ object DataTugas {
 
     fun muatData(context: Context) {
         val prefs = context.getSharedPreferences("TugasPrefs", Context.MODE_PRIVATE)
-        val jsonText = prefs.getString("DATA_KELOMPOK", null)
-        if (jsonText != null) {
-            val tipeData = object : TypeToken<MutableList<KelompokTugas>>() {}.type
-            daftarKelompok = Gson().fromJson(jsonText, tipeData)
-            cekSemuaMasaAktif(context)
+        val jsonText = prefs.getString("DATA_KELOMPOK", null) ?: return
+        val hasil = parseDaftarKelompok(jsonText)
+        if (hasil == null) {
+            // Data rusak: cadangkan teks aslinya agar tidak hilang, lalu mulai dari daftar kosong
+            Log.w("DataTugas", "Data tugas tidak bisa dibaca, dicadangkan ke DATA_KELOMPOK_RUSAK")
+            prefs.edit()
+                .putString("DATA_KELOMPOK_RUSAK", jsonText)
+                .remove("DATA_KELOMPOK")
+                .apply()
+            daftarKelompok = mutableListOf()
+            return
         }
+        daftarKelompok = hasil
+        cekSemuaMasaAktif(context)
+    }
+
+    /**
+     * Mengubah JSON tersimpan menjadi daftar kelompok.
+     * Mengembalikan null bila JSON rusak. Field yang hilang (data versi lama)
+     * diisi nilai aman karena Gson bisa mengisi properti non-null Kotlin dengan null.
+     */
+    fun parseDaftarKelompok(jsonText: String): MutableList<KelompokTugas>? {
+        val tipeData = object : TypeToken<List<KelompokTugas?>>() {}.type
+        val mentah: List<KelompokTugas?>? = try {
+            Gson().fromJson(jsonText, tipeData)
+        } catch (_: JsonParseException) {
+            return null
+        }
+        return mentah.orEmpty().mapNotNull { normalisasiKelompok(it) }.toMutableList()
+    }
+
+    private fun normalisasiKelompok(kelompok: KelompokTugas?): KelompokTugas? {
+        if (kelompok == null) return null
+        val kegiatanMentah: List<ItemKegiatan?>? = kelompok.daftarKegiatan
+        val hariMentah: List<Int?>? = kelompok.hariPengulangan
+        val judulMentah: String? = kelompok.judul
+        val kegiatanBersih = kegiatanMentah.orEmpty().filterNotNull().map { keg ->
+            val teks: String? = keg.teks
+            val jam: String? = keg.waktuJam
+            keg.copy(teks = teks.orEmpty(), waktuJam = jam.orEmpty())
+        }
+        return kelompok.copy(
+            judul = judulMentah.orEmpty(),
+            daftarKegiatan = kegiatanBersih.toMutableList(),
+            hariPengulangan = hariMentah.orEmpty().filterNotNull().toMutableList()
+        )
     }
 
     fun perbaruiSemuaWidget(context: Context) {

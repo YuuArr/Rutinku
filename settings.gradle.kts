@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "To Do List"
+rootProject.name = "Rutinku"
 include(":app")

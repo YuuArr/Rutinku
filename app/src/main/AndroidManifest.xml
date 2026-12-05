@@ -35,7 +35,7 @@
         <receiver
             android:name=".WidgetTugasProvider"
             android:exported="true"
-            android:label="Daftar Tugas">
+            android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.todolist.AKSI_CENTANG_WIDGET" />

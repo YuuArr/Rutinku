@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">To Do List</string>
+    <string name="app_name">Rutinku</string>
+    <string name="widget_label">Rutinku - Jadwal Hari Ini</string>
 </resources>

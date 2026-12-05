@@ -25,7 +25,6 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -42,31 +41,17 @@ class MainActivity : AppCompatActivity() {
     private var waktuTerakhirExpand: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val preferensiTema = getSharedPreferences("SetelanTema", Context.MODE_PRIVATE)
-        val modeGelapAktif = preferensiTema.getBoolean("MODE_GELAP", false)
-
-        if (modeGelapAktif) {
-            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-        } else {
-            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-        }
-
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         DataTugas.terapkanWarnaSistemBar(this)
 
+        // Tema diterapkan di AplikasiTugas; tombol ini berputar: Ikuti sistem -> Terang -> Gelap
         val tombolTema = findViewById<ImageButton>(R.id.tombolTema)
+        tombolTema.contentDescription = TemaAplikasi.nama(TemaAplikasi.ambil(this))
         tombolTema.setOnClickListener {
-            val statusSaatIni = preferensiTema.getBoolean("MODE_GELAP", false)
-            val statusBaru = !statusSaatIni
-            preferensiTema.edit().putBoolean("MODE_GELAP", statusBaru).apply()
-
-            if (statusBaru) {
-                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-            } else {
-                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-            }
+            val namaTema = TemaAplikasi.pilihBerikutnya(this)
+            Toast.makeText(this, namaTema, Toast.LENGTH_SHORT).show()
         }
 
         // 1. Izin Notifikasi (Android 13+)

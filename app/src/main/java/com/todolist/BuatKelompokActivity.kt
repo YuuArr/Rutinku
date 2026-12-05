@@ -21,6 +21,9 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import java.util.Calendar
 
+/** Pilihan tambahan satu baris input kegiatan (disimpan di tag view baris). */
+private class NilaiBaris(var durasiJam: Int = 0, var pengingatSebelumMenit: Int = 0)
+
 class BuatKelompokActivity : AppCompatActivity() {
 
     private val daftarViewKegiatan = mutableListOf<View>()
@@ -188,7 +191,10 @@ class BuatKelompokActivity : AppCompatActivity() {
 
                 for (keg in kelompok.daftarKegiatan) {
                     val namaBersih = keg.teks.replace(Regex("^\\[.*?\\]\\s*"), "")
-                    tambahBarisInputKegiatan(wadahKegiatan, namaBersih, keg.waktuJam, keg.durasiJam)
+                    tambahBarisInputKegiatan(
+                        wadahKegiatan, namaBersih, keg.waktuJam,
+                        NilaiBaris(keg.durasiJam, keg.pengingatSebelumMenit)
+                    )
                 }
             }
         } else {
@@ -215,10 +221,15 @@ class BuatKelompokActivity : AppCompatActivity() {
                 var teksJam = viewBaris.findViewById<MaterialButton>(R.id.tombolJamKegiatan).text.toString()
                 if (teksJam == "Set Jam") teksJam = ""
 
-                val durasiDipilih = (viewBaris.tag as? Int) ?: 0
+                val nilai = (viewBaris.tag as? NilaiBaris) ?: NilaiBaris()
 
                 if (inputTeks.isNotEmpty()) {
-                    listKegiatanMentah.add(ItemKegiatan(idKeg, inputTeks, teksJam, durasiDipilih))
+                    listKegiatanMentah.add(
+                        ItemKegiatan(
+                            idKeg, inputTeks, teksJam, nilai.durasiJam,
+                            pengingatSebelumMenit = if (teksJam.isEmpty()) 0 else nilai.pengingatSebelumMenit
+                        )
+                    )
                     idKeg++
                 }
             }
@@ -379,28 +390,34 @@ class BuatKelompokActivity : AppCompatActivity() {
         wadah: LinearLayout,
         teksAwal: String = "",
         jamAwal: String = "",
-        durasiAwal: Int = 0
+        nilaiAwal: NilaiBaris = NilaiBaris()
     ) {
         val viewBaris = layoutInflater.inflate(R.layout.layout_input_kegiatan, wadah, false)
         val inputTeks = viewBaris.findViewById<EditText>(R.id.inputNamaKegiatan)
         val tombolJam = viewBaris.findViewById<MaterialButton>(R.id.tombolJamKegiatan)
         val tombolDurasi = viewBaris.findViewById<MaterialButton>(R.id.tombolDurasiKegiatan)
+        val tombolPengingat = viewBaris.findViewById<MaterialButton>(R.id.tombolPengingatKegiatan)
         val tombolHapus = viewBaris.findViewById<ImageButton>(R.id.tombolHapusBaris)
 
         val modeGelap = DataTugas.isModeGelap(this)
         val warnaChip = if (modeGelap) Color.parseColor("#00E5FF") else Color.parseColor("#1976D2")
-        tombolJam.setTextColor(warnaChip)
-        tombolJam.strokeColor = ColorStateList.valueOf(warnaChip)
-        tombolDurasi.setTextColor(warnaChip)
-        tombolDurasi.strokeColor = ColorStateList.valueOf(warnaChip)
+        for (tombol in listOf(tombolJam, tombolDurasi, tombolPengingat)) {
+            tombol.setTextColor(warnaChip)
+            tombol.strokeColor = ColorStateList.valueOf(warnaChip)
+        }
 
-        viewBaris.tag = durasiAwal
+        val nilai = nilaiAwal
+        viewBaris.tag = nilai
+
+        fun teksPengingat(menit: Int) = if (menit > 0) "🔔 $menit mnt sebelum" else "🔔 Tepat waktu"
 
         if (teksAwal.isNotEmpty()) inputTeks.setText(teksAwal)
         if (jamAwal.isNotEmpty()) {
             tombolJam.text = jamAwal
             tombolDurasi.visibility = View.VISIBLE
-            tombolDurasi.text = if (durasiAwal > 0) "Durasi: $durasiAwal Jam" else "Durasi: -"
+            tombolDurasi.text = if (nilai.durasiJam > 0) "Durasi: ${nilai.durasiJam} Jam" else "Durasi: -"
+            tombolPengingat.visibility = View.VISIBLE
+            tombolPengingat.text = teksPengingat(nilai.pengingatSebelumMenit)
         }
 
         tombolJam.setOnClickListener {
@@ -408,6 +425,7 @@ class BuatKelompokActivity : AppCompatActivity() {
             TimePickerDialog(this, { _, jam, menit ->
                 tombolJam.text = String.format(java.util.Locale.ROOT, "%02d:%02d", jam, menit)
                 tombolDurasi.visibility = View.VISIBLE
+                tombolPengingat.visibility = View.VISIBLE
             }, kalender.get(Calendar.HOUR_OF_DAY), kalender.get(Calendar.MINUTE), true).show()
         }
 
@@ -416,8 +434,20 @@ class BuatKelompokActivity : AppCompatActivity() {
             AlertDialog.Builder(this)
                 .setTitle("Berapa lama kegiatan berlangsung?")
                 .setItems(pilihanDurasi) { _, which ->
-                    viewBaris.tag = which
+                    nilai.durasiJam = which
                     tombolDurasi.text = if (which == 0) "Durasi: -" else "Durasi: $which Jam"
+                }
+                .show()
+        }
+
+        tombolPengingat.setOnClickListener {
+            val pilihan = DataTugas.PILIHAN_PENGINGAT_SEBELUM
+            val label = pilihan.map { if (it == 0) "Tepat waktu saja" else "$it menit sebelumnya" }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("Kapan diingatkan?")
+                .setItems(label) { _, which ->
+                    nilai.pengingatSebelumMenit = pilihan[which]
+                    tombolPengingat.text = teksPengingat(pilihan[which])
                 }
                 .show()
         }

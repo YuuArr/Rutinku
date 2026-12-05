@@ -26,6 +26,7 @@ class JadwalHarianReceiver : BroadcastReceiver() {
 
         // Jadwalkan kembali pengecekan untuk pukul 00:00 berikutnya
         DataTugas.jadwalkanPengecekanTengahMalam(context)
+        DataTugas.jadwalkanRingkasanHarian(context)
 
         // Simpan riwayat hari sebelumnya ke database di thread latar;
         // goAsync menjaga proses tetap hidup sampai penulisan selesai

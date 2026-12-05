@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
 
         DataTugas.pastikanSaluranNotifikasiAda(this)
         DataTugas.jadwalkanPengecekanTengahMalam(this)
+        DataTugas.jadwalkanRingkasanHarian(this)
 
         val tombolTambah = findViewById<FloatingActionButton>(R.id.tombolTambah)
         tombolTambah.setOnClickListener {

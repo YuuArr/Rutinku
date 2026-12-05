@@ -29,6 +29,7 @@
             android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".SinyalSelesaiReceiver" android:exported="false" />
         <receiver android:name=".PengingatReceiver" android:exported="false" />
+        <receiver android:name=".RingkasanReceiver" android:exported="false" />
         <!-- Receiver Widget Layar Utama -->
         <receiver
             android:name=".WidgetTugasProvider"

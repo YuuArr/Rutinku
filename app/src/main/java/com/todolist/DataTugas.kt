@@ -36,7 +36,17 @@ data class ItemKegiatan(
     var selesai: Boolean = false,
     var tidakSelesai: Boolean = false,
     // Batas waktu sebelum momen ini tidak dihitung "Terlewat" (kegiatan dibuat setelah jamnya lewat)
-    var berlakuMulai: Long = 0L
+    var berlakuMulai: Long = 0L,
+    // Pengingat tambahan N menit sebelum jam mulai (0 = hanya tepat waktu)
+    var pengingatSebelumMenit: Int = 0
+)
+
+/** Ringkasan kegiatan hari ini untuk notifikasi pagi/malam. */
+data class RingkasanHariIni(
+    val jumlahKelompok: Int,
+    val total: Int,
+    val selesai: Int,
+    val berikutnya: ItemKegiatan?
 )
 
 data class KelompokTugas(
@@ -55,6 +65,20 @@ object DataTugas {
     var daftarKelompok = mutableListOf<KelompokTugas>()
     const val CHANNEL_ID_PRIORITAS = "tugas_kilat_prioritas_v2"
     const val CHANNEL_ID_PENGINGAT = "pengingat_jam_mulai"
+    const val CHANNEL_ID_RINGKASAN = "ringkasan_harian"
+
+    // Jenis alarm / aksi yang ditangani PengingatReceiver
+    const val ALARM_MULAI = "MULAI"
+    const val ALARM_SEBELUM = "SEBELUM"
+    const val ALARM_MENJELANG = "MENJELANG"
+    const val ALARM_KADALUARSA = "KADALUARSA"
+    const val ALARM_TUNDA = "TUNDA"
+    const val AKSI_TUNDA = "AKSI_TUNDA"
+    const val AKSI_SELESAI = "AKSI_SELESAI"
+
+    const val MENIT_TUNDA = 10
+    const val MENIT_MENJELANG_BATAS = 15
+    val PILIHAN_PENGINGAT_SEBELUM = intArrayOf(0, 5, 10, 15, 30)
 
     private val paletWarnaKartuTerang = listOf(
         "#F5D5F5", // 0: Lavender Pink
@@ -377,39 +401,203 @@ object DataTugas {
             enableVibration(true)
         }
         manager.createNotificationChannel(channelPengingat)
+
+        // Ringkasan pagi & malam: tidak perlu heads-up
+        val channelRingkasan = NotificationChannel(
+            CHANNEL_ID_RINGKASAN,
+            "Ringkasan Harian",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Ringkasan rencana pagi hari dan hasil malam hari"
+        }
+        manager.createNotificationChannel(channelRingkasan)
     }
 
-    /** Notifikasi heads-up saat jam mulai kegiatan tiba. */
-    fun tampilkanPengingatMulai(context: Context, kelompok: KelompokTugas, kegiatan: ItemKegiatan?, namaKegiatan: String) {
-        pastikanSaluranNotifikasiAda(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) return
+    private fun bolehKirimNotifikasi(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
 
+    /** ID notifikasi pengingat satu kegiatan: pengingat berikutnya menggantikan yang lama. */
+    fun idNotifPengingat(idKelompok: Int, idKegiatan: Int): Int =
+        java.util.Objects.hash("pengingat", idKelompok, idKegiatan)
+
+    /** Request code PendingIntent per jenis alarm/aksi per kegiatan (tidak bertabrakan antar jenis). */
+    private fun kodeJenis(jenis: String, idKelompok: Int, idKegiatan: Int): Int =
+        java.util.Objects.hash(jenis, idKelompok, idKegiatan)
+
+    private fun intentPengingat(context: Context, jenis: String, idKelompok: Int, idKegiatan: Int, nama: String) =
+        Intent(context, PengingatReceiver::class.java).apply {
+            putExtra("TIPE_ALARM", jenis)
+            putExtra("ID_KELOMPOK", idKelompok)
+            putExtra("ID_KEGIATAN", idKegiatan)
+            putExtra("NAMA_KEGIATAN", nama)
+        }
+
+    /**
+     * Notifikasi heads-up pengingat kegiatan: saat jam mulai, N menit sebelumnya,
+     * atau menjelang batas waktu. Dilengkapi tombol "Tunda" dan "Selesai".
+     */
+    fun tampilkanPengingat(
+        context: Context, kelompok: KelompokTugas, kegiatan: ItemKegiatan?, namaKegiatan: String,
+        jenis: String = ALARM_MULAI
+    ) {
+        pastikanSaluranNotifikasiAda(context)
+        if (!bolehKirimNotifikasi(context)) return
+
+        val idKegiatan = kegiatan?.id ?: 0
+        val idNotif = idNotifPengingat(kelompok.id, idKegiatan)
         val intentBuka = Intent(context, DetailKelompokActivity::class.java).apply {
             putExtra("ID_KELOMPOK", kelompok.id)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val idNotif = java.util.Objects.hash("pengingat", kelompok.id, kegiatan?.id ?: 0)
         val pendingBuka = PendingIntent.getActivity(
             context, idNotif, intentBuka,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notifikasi = NotificationCompat.Builder(context, CHANNEL_ID_PENGINGAT)
+        val judul = when (jenis) {
+            ALARM_SEBELUM -> "🔔 ${kegiatan?.pengingatSebelumMenit ?: 0} menit lagi: $namaKegiatan"
+            ALARM_MENJELANG -> "⏳ $MENIT_MENJELANG_BATAS menit lagi berakhir: $namaKegiatan"
+            else -> "⏰ Waktunya: $namaKegiatan"
+        }
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID_PENGINGAT)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("⏰ Waktunya: $namaKegiatan")
+            .setContentTitle(judul)
             .setContentText(kelompok.judul)
             .setContentIntent(pendingBuka)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .build()
+
+        if (kegiatan != null) {
+            if (jenis != ALARM_MENJELANG) {
+                val pendingTunda = PendingIntent.getBroadcast(
+                    context, kodeJenis(AKSI_TUNDA, kelompok.id, idKegiatan),
+                    intentPengingat(context, AKSI_TUNDA, kelompok.id, idKegiatan, namaKegiatan),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(0, "Tunda $MENIT_TUNDA menit", pendingTunda)
+            }
+            val pendingSelesai = PendingIntent.getBroadcast(
+                context, kodeJenis(AKSI_SELESAI, kelompok.id, idKegiatan),
+                intentPengingat(context, AKSI_SELESAI, kelompok.id, idKegiatan, namaKegiatan),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "✓ Selesai", pendingSelesai)
+        }
 
         try {
-            NotificationManagerCompat.from(context).notify(idNotif, notifikasi)
+            NotificationManagerCompat.from(context).notify(idNotif, builder.build())
         } catch (_: SecurityException) { }
+    }
+
+    /** Pasang pengingat ulang [MENIT_TUNDA] menit dari sekarang (tombol "Tunda" di notifikasi). */
+    fun tundaPengingat(context: Context, idKelompok: Int, idKegiatan: Int, nama: String) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pending = PendingIntent.getBroadcast(
+            context, kodeJenis(ALARM_TUNDA, idKelompok, idKegiatan),
+            intentPengingat(context, ALARM_MULAI, idKelompok, idKegiatan, nama),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        pasangAlarmPresisi(alarmManager, System.currentTimeMillis() + MENIT_TUNDA * 60_000L, pending)
+    }
+
+    /**
+     * Ringkasan kegiatan hari ini dari kelompok yang aktif. Kegiatan yang ditunda ke besok
+     * tidak dihitung. [berikutnya] = kegiatan berjam terdekat yang belum lewat & belum selesai.
+     */
+    fun hitungRingkasanHariIni(daftar: List<KelompokTugas>, sekarang: Calendar): RingkasanHariIni {
+        val aktif = daftar.filter { it.isNotifAktif }
+        val kegiatanHariIni = aktif.flatMap { k ->
+            k.daftarKegiatan.filter { it.berlakuMulai <= sekarang.timeInMillis }
+        }
+        val jamSekarang = String.format(
+            Locale.ROOT, "%02d:%02d", sekarang.get(Calendar.HOUR_OF_DAY), sekarang.get(Calendar.MINUTE)
+        )
+        val berikutnya = kegiatanHariIni
+            .filter { !it.selesai && !it.tidakSelesai && it.waktuJam.isNotEmpty() && it.waktuJam >= jamSekarang }
+            .minByOrNull { it.waktuJam }
+        return RingkasanHariIni(
+            jumlahKelompok = aktif.count { k -> k.daftarKegiatan.any { it.berlakuMulai <= sekarang.timeInMillis } },
+            total = kegiatanHariIni.size,
+            selesai = kegiatanHariIni.count { it.selesai },
+            berikutnya = berikutnya
+        )
+    }
+
+    /** Teks notifikasi ringkasan, atau null bila tidak ada yang perlu dilaporkan. */
+    fun teksRingkasan(ringkasan: RingkasanHariIni, pagi: Boolean): Pair<String, String>? {
+        if (ringkasan.total == 0) return null
+        return if (pagi) {
+            val sisa = ringkasan.total - ringkasan.selesai
+            if (sisa == 0) return null
+            val pertama = ringkasan.berikutnya?.let {
+                " Berikutnya: ${it.waktuJam} ${it.teks.replace(Regex("^\\[.*?\\]\\s*"), "")}."
+            } ?: ""
+            "☀️ Rencana hari ini" to "$sisa kegiatan di ${ringkasan.jumlahKelompok} kelompok.$pertama"
+        } else {
+            val persen = ringkasan.selesai * 100 / ringkasan.total
+            val sisa = ringkasan.total - ringkasan.selesai
+            val ekor = if (sisa == 0) " Semua beres, mantap! 🎉" else " $sisa belum selesai."
+            "🌙 Hasil hari ini" to "Selesai ${ringkasan.selesai} dari ${ringkasan.total} kegiatan ($persen%).$ekor"
+        }
+    }
+
+    fun tampilkanRingkasanHarian(context: Context, pagi: Boolean) {
+        pastikanSaluranNotifikasiAda(context)
+        if (!bolehKirimNotifikasi(context)) return
+        val (judul, isi) = teksRingkasan(
+            hitungRingkasanHariIni(bacaDaftarTersimpan(context), Calendar.getInstance()), pagi
+        ) ?: return
+
+        val intentBuka = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingBuka = PendingIntent.getActivity(
+            context, KODE_RINGKASAN_PAGI - 10, intentBuka,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notifikasi = NotificationCompat.Builder(context, CHANNEL_ID_RINGKASAN)
+            .setSmallIcon(android.R.drawable.ic_menu_agenda)
+            .setContentTitle(judul)
+            .setContentText(isi)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(isi))
+            .setContentIntent(pendingBuka)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(ID_NOTIF_RINGKASAN, notifikasi)
+        } catch (_: SecurityException) { }
+    }
+
+    private const val KODE_RINGKASAN_PAGI = 99990
+    private const val KODE_RINGKASAN_MALAM = 99991
+    private const val ID_NOTIF_RINGKASAN = 99992
+    const val JAM_RINGKASAN_PAGI = 7
+    const val JAM_RINGKASAN_MALAM = 21
+
+    /** Pasang alarm ringkasan pagi (07:00) & malam (21:00) berikutnya. Tidak perlu presisi. */
+    fun jadwalkanRingkasanHarian(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        for ((pagi, jam) in listOf(true to JAM_RINGKASAN_PAGI, false to JAM_RINGKASAN_MALAM)) {
+            val intent = Intent(context, RingkasanReceiver::class.java).apply {
+                putExtra(RingkasanReceiver.EXTRA_PAGI, pagi)
+            }
+            val pending = PendingIntent.getBroadcast(
+                context, if (pagi) KODE_RINGKASAN_PAGI else KODE_RINGKASAN_MALAM, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val kalender = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, jam)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            if (!kalender.after(Calendar.getInstance())) kalender.add(Calendar.DATE, 1)
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, kalender.timeInMillis, pending)
+        }
     }
 
     fun tampilkanNotifikasiKelompok(context: Context, idKelompok: Int, idDicoret: Int = -1) {
@@ -587,18 +775,57 @@ object DataTugas {
         }
 
         pasangAlarmPresisi(alarmManager, kalenderSelesai.timeInMillis, pendingSelesai)
+
+        val sekarang = System.currentTimeMillis()
+        val nama = formatTeksKegiatan(kegiatan)
+
+        // Pengingat N menit sebelum mulai (dilewati bila waktunya sudah lewat)
+        if (kegiatan.pengingatSebelumMenit > 0) {
+            val waktuSebelum = kalenderMulai.timeInMillis - kegiatan.pengingatSebelumMenit * 60_000L
+            if (waktuSebelum > sekarang) {
+                val pending = PendingIntent.getBroadcast(
+                    context, kodeJenis(ALARM_SEBELUM, idKelompok, kegiatan.id),
+                    intentPengingat(context, ALARM_SEBELUM, idKelompok, kegiatan.id, nama),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                pasangAlarmPresisi(alarmManager, waktuSebelum, pending)
+            }
+        }
+
+        // Peringatan menjelang batas waktu untuk kegiatan yang cukup panjang
+        val durasi = durasiMenit(kegiatan)
+        if (durasi >= 2 * MENIT_MENJELANG_BATAS) {
+            val waktuMenjelang = kalenderMulai.timeInMillis + (durasi - MENIT_MENJELANG_BATAS) * 60_000L
+            if (waktuMenjelang > sekarang) {
+                val pending = PendingIntent.getBroadcast(
+                    context, kodeJenis(ALARM_MENJELANG, idKelompok, kegiatan.id),
+                    intentPengingat(context, ALARM_MENJELANG, idKelompok, kegiatan.id, nama),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                pasangAlarmPresisi(alarmManager, waktuMenjelang, pending)
+            }
+        }
     }
+
+    /** Lama kegiatan dalam menit. */
+    fun durasiMenit(kegiatan: ItemKegiatan): Int = kegiatan.durasiJam * 60
 
     private const val OFFSET_ALARM_KADALUARSA = 500000
 
     private fun kodeAlarm(idKelompok: Int, idKegiatan: Int): Int = abs((idKelompok * 100) + idKegiatan)
 
-    /** Membatalkan alarm mulai & kadaluarsa milik semua kegiatan di kelompok ini. */
+    /** Membatalkan semua alarm (mulai, kadaluarsa, pengingat, tunda) milik kegiatan di kelompok ini. */
     fun batalkanAlarmKelompok(context: Context, kelompok: KelompokTugas) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         for (kegiatan in kelompok.daftarKegiatan) {
             val kode = kodeAlarm(kelompok.id, kegiatan.id)
-            for (requestCode in intArrayOf(kode, kode + OFFSET_ALARM_KADALUARSA)) {
+            val semuaKode = intArrayOf(
+                kode, kode + OFFSET_ALARM_KADALUARSA,
+                kodeJenis(ALARM_SEBELUM, kelompok.id, kegiatan.id),
+                kodeJenis(ALARM_MENJELANG, kelompok.id, kegiatan.id),
+                kodeJenis(ALARM_TUNDA, kelompok.id, kegiatan.id)
+            )
+            for (requestCode in semuaKode) {
                 // PendingIntent dicocokkan lewat requestCode + komponen (extra diabaikan)
                 val pending = PendingIntent.getBroadcast(
                     context, requestCode, Intent(context, PengingatReceiver::class.java),

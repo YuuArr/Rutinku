@@ -1,0 +1,33 @@
+# Gradle / build
+.gradle/
+build/
+/captures
+.externalNativeBuild
+.cxx
+.kotlin/
+*.apk
+*.aab
+
+# Local config (SDK path, secrets)
+local.properties
+secrets.properties
+
+# Signing
+*.jks
+*.keystore
+keystore.properties
+
+# Firebase / Google services
+google-services.json
+
+# IntelliJ / Android Studio (keep only shared code style)
+*.iml
+.idea/*
+!.idea/codeStyles/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db

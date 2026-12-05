@@ -1,0 +1,458 @@
+package com.todolist
+
+import android.app.Activity
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Build
+import android.text.Html
+import android.widget.RemoteViews
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.WindowCompat
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import java.util.Calendar
+import kotlin.math.abs
+
+data class ItemKegiatan(
+    val id: Int,
+    var teks: String,
+    var waktuJam: String = "",
+    var durasiJam: Int = 0,
+    var selesai: Boolean = false,
+    var tidakSelesai: Boolean = false
+)
+
+data class KelompokTugas(
+    val id: Int,
+    var judul: String,
+    val daftarKegiatan: MutableList<ItemKegiatan>,
+    var hariPengulangan: MutableList<Int> = mutableListOf(),
+    var isNotifAktif: Boolean = false,
+    var tampilDiNotifikasi: Boolean = true, // Mengatur tampil/tidaknya di panel notifikasi
+    var durasiHari: Int = 0,
+    var waktuKadaluarsa: Long? = null,
+    var indeksWarna: Int = -1
+)
+
+object DataTugas {
+    var daftarKelompok = mutableListOf<KelompokTugas>()
+    const val CHANNEL_ID_PRIORITAS = "tugas_kilat_prioritas_v2"
+
+    private val paletWarnaKartuTerang = listOf(
+        "#F5D5F5", // 0: Lavender Pink
+        "#B5C9FF", // 1: Biru Periwinkle
+        "#FFF176", // 2: Kuning Cerah
+        "#2E9E66", // 3: Hijau Zamrud
+        "#F7B5E8", // 4: Merah Muda Cerah
+        "#C5EFE0"  // 5: Hijau Mint
+    )
+
+    private val paletLatarGelap = listOf(
+        "#1E162B", // 0: Ungu Gelap
+        "#10232A", // 1: Biru Laut Gelap
+        "#252612", // 2: Zaitun Gelap
+        "#112620", // 3: Zamrud Gelap
+        "#2B1420", // 4: Magenta Gelap
+        "#292212"  // 5: Amber Gelap
+    )
+
+    private val paletGarisNeon = listOf(
+        "#D500F9", // 0: Neon Purple
+        "#00E5FF", // 1: Electric Cyan
+        "#C6FF00", // 2: Neon Lime
+        "#00E676", // 3: Neon Green
+        "#FF1744", // 4: Neon Pink/Red
+        "#FFEA00"  // 5: Neon Yellow
+    )
+
+    // Mode gelap di dalam aplikasi (mengikuti tombol tema aplikasi)
+    fun isModeGelap(context: Context): Boolean {
+        val warnaLatar = ContextCompat.getColor(context, R.color.latar_aplikasi)
+        val tingkatKecerahan = ColorUtils.calculateLuminance(warnaLatar)
+        return tingkatKecerahan < 0.5
+    }
+
+    // Mode gelap khusus Widget (mengikuti pengaturan sistem HP)
+    fun isModeGelapSistem(context: Context): Boolean {
+        val nightModeFlags = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return nightModeFlags == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    fun ambilIndeksWarnaAcak(): Int {
+        val warnaKartuTerakhir = daftarKelompok.lastOrNull()?.indeksWarna ?: -1
+        val kandidat = (paletWarnaKartuTerang.indices).filter { it != warnaKartuTerakhir }
+        return kandidat.random()
+    }
+
+    private fun ambilIndeksAman(kelompok: KelompokTugas): Int {
+        return if (kelompok.indeksWarna in paletWarnaKartuTerang.indices) {
+            kelompok.indeksWarna
+        } else {
+            abs(kelompok.id) % paletWarnaKartuTerang.size
+        }
+    }
+
+    fun ambilWarnaKartu(context: Context, kelompok: KelompokTugas): Int {
+        val indeks = ambilIndeksAman(kelompok)
+        val kodeHex = if (isModeGelap(context)) paletLatarGelap[indeks] else paletWarnaKartuTerang[indeks]
+        return Color.parseColor(kodeHex)
+    }
+
+    fun ambilWarnaKartuWidget(context: Context, kelompok: KelompokTugas): Int {
+        val indeks = ambilIndeksAman(kelompok)
+        val kodeHex = if (isModeGelapSistem(context)) paletLatarGelap[indeks] else paletWarnaKartuTerang[indeks]
+        return Color.parseColor(kodeHex)
+    }
+
+    fun ambilWarnaNeon(kelompok: KelompokTugas): Int {
+        val indeks = ambilIndeksAman(kelompok)
+        return Color.parseColor(paletGarisNeon[indeks])
+    }
+
+    fun isWarnaGelap(context: Context, kelompok: KelompokTugas): Boolean {
+        if (isModeGelap(context)) return true
+        return ambilIndeksAman(kelompok) == 3
+    }
+
+    fun isWarnaGelapWidget(context: Context, kelompok: KelompokTugas): Boolean {
+        if (isModeGelapSistem(context)) return true
+        return ambilIndeksAman(kelompok) == 3
+    }
+
+    fun formatTeksKegiatan(kegiatan: ItemKegiatan): String {
+        val namaBersih = kegiatan.teks.replace(Regex("^\\[.*?\\]\\s*"), "")
+        if (kegiatan.waktuJam.isEmpty()) return namaBersih
+
+        return if (kegiatan.durasiJam > 0) {
+            val jamSelesai = hitungJamSelesai(kegiatan.waktuJam, kegiatan.durasiJam)
+            "[${kegiatan.waktuJam} - $jamSelesai] $namaBersih"
+        } else {
+            "[${kegiatan.waktuJam}] $namaBersih"
+        }
+    }
+
+    fun terapkanWarnaSistemBar(activity: Activity) {
+        val warnaLatar = ContextCompat.getColor(activity, R.color.latar_aplikasi)
+        val gelap = isModeGelap(activity)
+
+        activity.window.statusBarColor = warnaLatar
+        activity.window.navigationBarColor = warnaLatar
+
+        val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        controller.isAppearanceLightStatusBars = !gelap
+        controller.isAppearanceLightNavigationBars = !gelap
+    }
+
+    fun hitungJamSelesai(jamMulai: String, durasiJam: Int): String {
+        val parts = jamMulai.split(":")
+        if (parts.size != 2) return jamMulai
+        val jam = parts[0].toIntOrNull() ?: return jamMulai
+        val menit = parts[1].toIntOrNull() ?: return jamMulai
+
+        val jamAkhir = (jam + durasiJam) % 24
+        return String.format("%02d:%02d", jamAkhir, menit)
+    }
+
+    fun simpanData(context: Context) {
+        val prefs = context.getSharedPreferences("TugasPrefs", Context.MODE_PRIVATE)
+        val jsonText = Gson().toJson(daftarKelompok)
+        prefs.edit().putString("DATA_KELOMPOK", jsonText).apply()
+        perbaruiSemuaWidget(context)
+    }
+
+    fun muatData(context: Context) {
+        val prefs = context.getSharedPreferences("TugasPrefs", Context.MODE_PRIVATE)
+        val jsonText = prefs.getString("DATA_KELOMPOK", null)
+        if (jsonText != null) {
+            val tipeData = object : TypeToken<MutableList<KelompokTugas>>() {}.type
+            daftarKelompok = Gson().fromJson(jsonText, tipeData)
+            cekSemuaMasaAktif(context)
+        }
+    }
+
+    fun perbaruiSemuaWidget(context: Context) {
+        val appWidgetManager = AppWidgetManager.getInstance(context)
+        val componentName = ComponentName(context, WidgetTugasProvider::class.java)
+        val ids = appWidgetManager.getAppWidgetIds(componentName)
+        if (ids.isNotEmpty()) {
+            val intentUpdate = Intent(context, WidgetTugasProvider::class.java).apply {
+                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+            }
+            context.sendBroadcast(intentUpdate)
+            appWidgetManager.notifyAppWidgetViewDataChanged(ids, R.id.listWidgetKegiatan)
+        }
+    }
+
+    fun cekSemuaMasaAktif(context: Context) {
+        val sekarang = Calendar.getInstance()
+        val sekarangMillis = sekarang.timeInMillis
+        var adaPerubahan = false
+        val notificationManager = NotificationManagerCompat.from(context)
+
+        for (kelompok in daftarKelompok) {
+            if (kelompok.isNotifAktif) {
+                if (kelompok.waktuKadaluarsa != null && sekarangMillis >= kelompok.waktuKadaluarsa!!) {
+                    kelompok.isNotifAktif = false
+                    kelompok.waktuKadaluarsa = null
+                    notificationManager.cancel(kelompok.id)
+                    adaPerubahan = true
+                    continue
+                }
+
+                for (kegiatan in kelompok.daftarKegiatan) {
+                    if (!kegiatan.selesai && !kegiatan.tidakSelesai && kegiatan.waktuJam.isNotEmpty()) {
+                        val parts = kegiatan.waktuJam.split(":")
+                        if (parts.size == 2) {
+                            val jamMulai = parts[0].toIntOrNull() ?: continue
+                            val menitMulai = parts[1].toIntOrNull() ?: continue
+
+                            val batasWaktu = Calendar.getInstance().apply {
+                                set(Calendar.HOUR_OF_DAY, jamMulai)
+                                set(Calendar.MINUTE, menitMulai)
+                                set(Calendar.SECOND, 0)
+                                add(Calendar.HOUR_OF_DAY, kegiatan.durasiJam)
+                            }
+
+                            if (sekarang.after(batasWaktu)) {
+                                kegiatan.tidakSelesai = true
+                                adaPerubahan = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (adaPerubahan) {
+            simpanData(context)
+        }
+    }
+
+    fun pastikanSaluranNotifikasiAda(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            // Hapus saluran lama jika masih ada agar sistem memakai saluran prioritas tertinggi yang baru
+            manager.deleteNotificationChannel("tugas_kilat_channel")
+
+            val channel = NotificationChannel(
+                CHANNEL_ID_PRIORITAS,
+                "Tugas Prioritas Utama",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Menampilkan daftar tugas di posisi paling atas panel notifikasi"
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                setShowBadge(true)
+            }
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    fun tampilkanNotifikasiKelompok(context: Context, idKelompok: Int, idDicoret: Int = -1) {
+        pastikanSaluranNotifikasiAda(context)
+        cekSemuaMasaAktif(context)
+
+        val notificationManager = NotificationManagerCompat.from(context)
+        val kelompok = daftarKelompok.find { it.id == idKelompok } ?: return
+
+        // Jika opsi tampil di notifikasi dimatikan, batalkan notifikasi tanpa mematikan status aktif kelompok
+        if (!kelompok.tampilDiNotifikasi) {
+            notificationManager.cancel(idKelompok)
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+        }
+
+        val kegiatanAktif = kelompok.daftarKegiatan.filter { !it.selesai && !it.tidakSelesai }
+
+        if (kegiatanAktif.isEmpty() || !kelompok.isNotifAktif) {
+            if (kegiatanAktif.isEmpty() && kelompok.isNotifAktif) {
+                kelompok.isNotifAktif = false
+                simpanData(context)
+            }
+            notificationManager.cancel(idKelompok)
+            return
+        }
+
+        val jumlahTersisa = kegiatanAktif.size
+        val jumlahSelesai = kelompok.daftarKegiatan.count { it.selesai }
+        val jumlahTidakSelesai = kelompok.daftarKegiatan.count { it.tidakSelesai }
+
+        val tampilanRingkas = RemoteViews(context.packageName, R.layout.layout_notifikasi_ringkas)
+        tampilanRingkas.setTextViewText(R.id.teksJudulRingkas, "📝 ${kelompok.judul}")
+        tampilanRingkas.setTextViewText(
+            R.id.teksRingkasanTugas,
+            "$jumlahTersisa tersisa • $jumlahSelesai selesai • $jumlahTidakSelesai tidak selesai"
+        )
+
+        val tampilanPenuh = RemoteViews(context.packageName, R.layout.layout_wadah_notifikasi)
+        tampilanPenuh.removeAllViews(R.id.wadahTugas)
+        tampilanPenuh.setTextViewText(R.id.teksJudulWadah, "📝 ${kelompok.judul}")
+
+        for (kegiatan in kegiatanAktif) {
+            val tampilanBaris = RemoteViews(context.packageName, R.layout.layout_notifikasi_kustom)
+            val teksTampil = formatTeksKegiatan(kegiatan)
+
+            if (kegiatan.id == idDicoret) {
+                tampilanBaris.setImageViewResource(R.id.ikonCheckbox, R.drawable.ic_bulat_centang)
+                val teksTercoret = Html.fromHtml("<s>$teksTampil</s>", Html.FROM_HTML_MODE_LEGACY)
+                tampilanBaris.setTextViewText(R.id.teksTugasNotifikasi, teksTercoret)
+            } else {
+                tampilanBaris.setImageViewResource(R.id.ikonCheckbox, R.drawable.ic_bulat_kosong)
+                tampilanBaris.setTextViewText(R.id.teksTugasNotifikasi, teksTampil)
+
+                val intentSelesai = Intent(context, SinyalSelesaiReceiver::class.java).apply {
+                    putExtra("AKSI", "CORET")
+                    putExtra("ID_KELOMPOK", idKelompok)
+                    putExtra("ID_KEGIATAN", kegiatan.id)
+                }
+                val kodeUnikCheck = abs((idKelompok * 100) + kegiatan.id)
+                val pendingIntent = PendingIntent.getBroadcast(
+                    context, kodeUnikCheck, intentSelesai,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                tampilanBaris.setOnClickPendingIntent(R.id.ikonCheckbox, pendingIntent)
+            }
+            tampilanPenuh.addView(R.id.wadahTugas, tampilanBaris)
+        }
+
+        val intentBangkit = Intent(context, SinyalSelesaiReceiver::class.java).apply {
+            putExtra("AKSI", "BANGKITKAN")
+            putExtra("ID_KELOMPOK", idKelompok)
+        }
+        val pendingBangkit = PendingIntent.getBroadcast(
+            context, idKelompok, intentBangkit,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val intentBukaDetail = Intent(context, DetailKelompokActivity::class.java).apply {
+            putExtra("ID_KELOMPOK", idKelompok)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingBukaDetail = PendingIntent.getActivity(
+            context, idKelompok + 10000, intentBukaDetail,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID_PRIORITAS)
+            .setSmallIcon(android.R.drawable.ic_menu_edit)
+            .setCustomContentView(tampilanRingkas)
+            .setCustomBigContentView(tampilanPenuh)
+            .setContentIntent(pendingBukaDetail)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setSortKey("0000")
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(false)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setDeleteIntent(pendingBangkit)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+
+        try {
+            notificationManager.notify(idKelompok, builder.build())
+        } catch (_: SecurityException) { }
+    }
+
+    private fun pasangAlarmPresisi(alarmManager: AlarmManager, waktuMillis: Long, pendingIntent: PendingIntent) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, waktuMillis, pendingIntent)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, waktuMillis, pendingIntent)
+                }
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, waktuMillis, pendingIntent)
+            }
+        } catch (_: SecurityException) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, waktuMillis, pendingIntent)
+        }
+    }
+
+    fun aturAlarmKegiatan(context: Context, idKelompok: Int, kegiatan: ItemKegiatan) {
+        if (kegiatan.waktuJam.isEmpty()) return
+        val parts = kegiatan.waktuJam.split(":")
+        if (parts.size != 2) return
+        val jam = parts[0].toIntOrNull() ?: return
+        val menit = parts[1].toIntOrNull() ?: return
+
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val kodeUnikAlarm = abs((idKelompok * 100) + kegiatan.id)
+
+        val intentMulai = Intent(context, PengingatReceiver::class.java).apply {
+            putExtra("ID_KELOMPOK", idKelompok)
+            putExtra("NAMA_KEGIATAN", formatTeksKegiatan(kegiatan))
+            putExtra("TIPE_ALARM", "MULAI")
+        }
+        val pendingMulai = PendingIntent.getBroadcast(
+            context, kodeUnikAlarm, intentMulai,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val kalenderMulai = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, jam)
+            set(Calendar.MINUTE, menit)
+            set(Calendar.SECOND, 0)
+        }
+        if (kalenderMulai.before(Calendar.getInstance())) {
+            kalenderMulai.add(Calendar.DATE, 1)
+        }
+
+        pasangAlarmPresisi(alarmManager, kalenderMulai.timeInMillis, pendingMulai)
+
+        val intentSelesai = Intent(context, PengingatReceiver::class.java).apply {
+            putExtra("ID_KELOMPOK", idKelompok)
+            putExtra("ID_KEGIATAN", kegiatan.id)
+            putExtra("TIPE_ALARM", "KADALUARSA")
+        }
+        val pendingSelesai = PendingIntent.getBroadcast(
+            context, kodeUnikAlarm + 500000, intentSelesai,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val kalenderSelesai = (kalenderMulai.clone() as Calendar).apply {
+            add(Calendar.HOUR_OF_DAY, if (kegiatan.durasiJam > 0) kegiatan.durasiJam else 0)
+            add(Calendar.MINUTE, 1)
+        }
+
+        pasangAlarmPresisi(alarmManager, kalenderSelesai.timeInMillis, pendingSelesai)
+    }
+
+    fun jadwalkanPengecekanTengahMalam(context: Context) {
+        val intent = Intent(context, JadwalHarianReceiver::class.java)
+        val pendingIntent = PendingIntent.getBroadcast(
+            context, 99999, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val kalender = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 5)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        pasangAlarmPresisi(alarmManager, kalender.timeInMillis, pendingIntent)
+    }
+}

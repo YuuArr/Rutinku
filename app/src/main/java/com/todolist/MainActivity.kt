@@ -1,0 +1,382 @@
+package com.todolist
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.text.Html
+import android.transition.AutoTransition
+import android.transition.TransitionManager
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import java.util.Calendar
+import kotlin.math.abs
+
+class MainActivity : AppCompatActivity() {
+
+    // Menyimpan ID kartu yang sedang memanjang (-1 berarti tidak ada)
+    private var idKartuTerbuka: Int = -1
+    private var waktuTerakhirExpand: Long = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val preferensiTema = getSharedPreferences("SetelanTema", Context.MODE_PRIVATE)
+        val modeGelapAktif = preferensiTema.getBoolean("MODE_GELAP", false)
+
+        if (modeGelapAktif) {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+        } else {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+        }
+
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        DataTugas.terapkanWarnaSistemBar(this)
+
+        val tombolTema = findViewById<ImageButton>(R.id.tombolTema)
+        tombolTema.setOnClickListener {
+            val statusSaatIni = preferensiTema.getBoolean("MODE_GELAP", false)
+            val statusBaru = !statusSaatIni
+            preferensiTema.edit().putBoolean("MODE_GELAP", statusBaru).apply()
+
+            if (statusBaru) {
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+            } else {
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+            }
+        }
+
+        // 1. Izin Notifikasi (Android 13+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+            }
+        }
+
+        // 2. Izin Alarm Presisi agar jadwal pukul 00:00 berjalan tepat waktu (Android 12+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            if (!alarmManager.canScheduleExactAlarms()) {
+                try {
+                    val intentAlarm = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    startActivity(intentAlarm)
+                } catch (_: Exception) { }
+            }
+        }
+
+        // 3. Izin bebas pembatasan baterai agar proses latar belakang tidak dihentikan HP
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
+            try {
+                val intentBaterai = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intentBaterai)
+            } catch (_: Exception) { }
+        }
+
+        DataTugas.pastikanSaluranNotifikasiAda(this)
+        DataTugas.jadwalkanPengecekanTengahMalam(this)
+
+        val tombolTambah = findViewById<FloatingActionButton>(R.id.tombolTambah)
+        tombolTambah.setOnClickListener {
+            startActivity(Intent(this, BuatKelompokActivity::class.java))
+        }
+
+        // Mengecilkan kartu yang terbuka secara halus saat pengguna melakukan scroll
+        val scrollView = findViewById<ScrollView>(R.id.scrollViewMenuUtama)
+        scrollView.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+            val selisihScroll = abs(scrollY - oldScrollY)
+            val jedaAman = System.currentTimeMillis() - waktuTerakhirExpand > 350
+            if (idKartuTerbuka != -1 && selisihScroll > 8 && jedaAman) {
+                idKartuTerbuka = -1
+                perbaruiStatusExpandKartu(animasi = true)
+            }
+        }
+
+        perbaruiSapaan()
+        perbaruiTemaTombolTambah()
+        DataTugas.muatData(this)
+        renderKelompokDiLayar()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        idKartuTerbuka = -1
+        DataTugas.terapkanWarnaSistemBar(this)
+        perbaruiSapaan()
+        perbaruiTemaTombolTambah()
+        DataTugas.muatData(this)
+        renderKelompokDiLayar()
+    }
+
+    private fun perbaruiTemaTombolTambah() {
+        val tombolTambah = findViewById<FloatingActionButton>(R.id.tombolTambah)
+        if (DataTugas.isModeGelap(this)) {
+            tombolTambah.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#00E5FF"))
+            tombolTambah.imageTintList = ColorStateList.valueOf(Color.parseColor("#121212"))
+        } else {
+            tombolTambah.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#1976D2"))
+            tombolTambah.imageTintList = ColorStateList.valueOf(Color.WHITE)
+        }
+    }
+
+    private fun perbaruiSapaan() {
+        val jam = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val teksSapaan = when (jam) {
+            in 4..10 -> "Selamat Pagi 👋"
+            in 11..14 -> "Selamat Siang ☀️"
+            in 15..18 -> "Selamat Sore 🌤️"
+            else -> "Selamat Malam 🌙"
+        }
+        findViewById<TextView>(R.id.teksSapaanUtama).text = teksSapaan
+    }
+
+    // Menganimasikan perubahan tinggi kartu secara halus tanpa menghapus view
+    private fun perbaruiStatusExpandKartu(animasi: Boolean) {
+        val wadah = findViewById<LinearLayout>(R.id.wadahDaftarTugasApp)
+        if (DataTugas.daftarKelompok.isEmpty()) return
+
+        if (animasi) {
+            val transisi = AutoTransition().apply {
+                duration = 280L
+                interpolator = FastOutSlowInInterpolator()
+            }
+            TransitionManager.beginDelayedTransition(wadah, transisi)
+        }
+
+        for (i in 0 until wadah.childCount) {
+            val viewKartu = wadah.getChildAt(i)
+            val idKelompokKartu = (viewKartu.tag as? Int) ?: continue
+            val wadahExpand = viewKartu.findViewById<LinearLayout>(R.id.wadahRingkasanExpand) ?: continue
+
+            val harusTerbuka = (idKelompokKartu == idKartuTerbuka)
+            val statusBaru = if (harusTerbuka) View.VISIBLE else View.GONE
+            if (wadahExpand.visibility != statusBaru) {
+                wadahExpand.visibility = statusBaru
+            }
+        }
+    }
+
+    private fun renderKelompokDiLayar() {
+        val wadah = findViewById<LinearLayout>(R.id.wadahDaftarTugasApp)
+        wadah.removeAllViews()
+
+        if (DataTugas.daftarKelompok.isEmpty()) {
+            val teksKosong = TextView(this).apply {
+                text = "Belum ada daftar tugas.\nTekan tombol + di pojok kanan bawah."
+                textSize = 15f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.teks_sekunder))
+                setPadding(0, 100, 0, 0)
+                gravity = Gravity.CENTER
+            }
+            wadah.addView(teksKosong)
+            return
+        }
+
+        val totalKartu = DataTugas.daftarKelompok.size
+        val radiusPx = (26 * resources.displayMetrics.density).toInt()
+        val modeGelap = DataTugas.isModeGelap(this)
+
+        DataTugas.daftarKelompok.forEachIndexed { index, kelompok ->
+            val viewKartu = layoutInflater.inflate(R.layout.layout_kartu_kelompok, wadah, false)
+            viewKartu.tag = kelompok.id
+
+            // Samakan jarak tumpukan tepat sebesar radius sudut atas (-26dp) agar menyatu lurus
+            val params = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            if (index > 0) {
+                params.topMargin = -radiusPx
+            }
+            viewKartu.layoutParams = params
+
+            val kartuRoot = viewKartu.findViewById<MaterialCardView>(R.id.kartuKelompokRoot)
+            val kontenKartu = kartuRoot.getChildAt(0) as LinearLayout
+
+            // Kartu paling bawah diberi sudut membulat & padding normal; kartu di atasnya lurus rata
+            val isKartuTerakhir = (index == totalKartu - 1)
+            val radiusAtas = radiusPx.toFloat()
+            val radiusBawah = if (isKartuTerakhir) radiusPx.toFloat() else 0f
+
+            kartuRoot.shapeAppearanceModel = kartuRoot.shapeAppearanceModel
+                .toBuilder()
+                .setTopLeftCornerSize(radiusAtas)
+                .setTopRightCornerSize(radiusAtas)
+                .setBottomLeftCornerSize(radiusBawah)
+                .setBottomRightCornerSize(radiusBawah)
+                .build()
+
+            val padHorizontal = (22 * resources.displayMetrics.density).toInt()
+            val padTop = (20 * resources.displayMetrics.density).toInt()
+            val padBottom = ((if (isKartuTerakhir) 24 else 44) * resources.displayMetrics.density).toInt()
+            kontenKartu.setPadding(padHorizontal, padTop, padHorizontal, padBottom)
+
+            val teksJudul = viewKartu.findViewById<TextView>(R.id.teksJudulKartu)
+            val teksInfo = viewKartu.findViewById<TextView>(R.id.teksInfoKartu)
+            val teksBadge = viewKartu.findViewById<TextView>(R.id.teksBadgeSelesai)
+            val btnLonceng = viewKartu.findViewById<ImageButton>(R.id.btnToggleNotifPanel)
+            val toggle = viewKartu.findViewById<Switch>(R.id.toggleNotifikasi)
+
+            val wadahExpand = viewKartu.findViewById<LinearLayout>(R.id.wadahRingkasanExpand)
+            val garisPemisah = viewKartu.findViewById<View>(R.id.garisPemisahKartu)
+            val teksRingkasan = viewKartu.findViewById<TextView>(R.id.teksRingkasanIsi)
+            val teksPetunjuk = viewKartu.findViewById<TextView>(R.id.teksPetunjukBuka)
+
+            // Gunakan warna acak yang tersimpan pada masing-masing kelompok
+            kartuRoot.setCardBackgroundColor(DataTugas.ambilWarnaKartu(this, kelompok))
+            if (modeGelap) {
+                kartuRoot.strokeWidth = (2 * resources.displayMetrics.density).toInt()
+                kartuRoot.strokeColor = DataTugas.ambilWarnaNeon(kelompok)
+            } else {
+                kartuRoot.strokeWidth = 0
+            }
+
+            val gelap = DataTugas.isWarnaGelap(this, kelompok)
+            val warnaTeks = if (gelap) Color.WHITE else Color.parseColor("#1A1A1A")
+            val warnaSubTeks = if (gelap) Color.parseColor("#E0E0E0") else Color.parseColor("#333333")
+
+            teksJudul.setTextColor(warnaTeks)
+            teksInfo.setTextColor(warnaSubTeks)
+            teksBadge.setTextColor(warnaTeks)
+            teksRingkasan.setTextColor(warnaTeks)
+            teksPetunjuk.setTextColor(warnaSubTeks)
+            garisPemisah.setBackgroundColor(if (gelap) Color.parseColor("#40FFFFFF") else Color.parseColor("#26000000"))
+
+            // Isi data teks
+            val totalKegiatan = kelompok.daftarKegiatan.size
+            val jumlahSelesai = kelompok.daftarKegiatan.count { it.selesai }
+
+            teksJudul.text = kelompok.judul
+            teksInfo.text = "$totalKegiatan Kegiatan"
+            teksBadge.text = "$jumlahSelesai Selesai"
+
+            // Ikon Lonceng Kecil: mengatur tampil/tidaknya di panel notifikasi
+            btnLonceng.setColorFilter(warnaTeks)
+            btnLonceng.alpha = if (kelompok.tampilDiNotifikasi) 1.0f else 0.35f
+
+            btnLonceng.setOnClickListener {
+                kelompok.tampilDiNotifikasi = !kelompok.tampilDiNotifikasi
+                DataTugas.simpanData(this)
+                if (kelompok.tampilDiNotifikasi && kelompok.isNotifAktif) {
+                    DataTugas.tampilkanNotifikasiKelompok(this, kelompok.id)
+                    Toast.makeText(this, "Ditampilkan di panel notifikasi", Toast.LENGTH_SHORT).show()
+                } else {
+                    NotificationManagerCompat.from(this).cancel(kelompok.id)
+                    Toast.makeText(this, "Disembunyikan dari panel notifikasi", Toast.LENGTH_SHORT).show()
+                }
+                renderKelompokDiLayar()
+            }
+
+            // Siapkan teks ringkasan lebih awal agar siap saat dianimasikan memanjang
+            val sb = StringBuilder()
+            for (keg in kelompok.daftarKegiatan) {
+                val teksFormatted = DataTugas.formatTeksKegiatan(keg)
+                when {
+                    keg.selesai -> sb.append("✓ <s>$teksFormatted</s><br>")
+                    keg.tidakSelesai -> sb.append("✕ $teksFormatted (Terlewat)<br>")
+                    else -> sb.append("• $teksFormatted<br>")
+                }
+            }
+            teksRingkasan.text = Html.fromHtml(sb.toString().removeSuffix("<br>"), Html.FROM_HTML_MODE_LEGACY)
+            wadahExpand.visibility = if (idKartuTerbuka == kelompok.id) View.VISIBLE else View.GONE
+
+            // Status Switch On/Off di luar kartu
+            toggle.setOnCheckedChangeListener(null)
+            toggle.isChecked = kelompok.isNotifAktif
+
+            toggle.setOnCheckedChangeListener { _, isChecked ->
+                kelompok.isNotifAktif = isChecked
+                if (isChecked) {
+                    if (kelompok.daftarKegiatan.all { it.selesai || it.tidakSelesai }) {
+                        for (keg in kelompok.daftarKegiatan) {
+                            keg.selesai = false
+                            keg.tidakSelesai = false
+                        }
+                    }
+                    if (kelompok.durasiHari > 0) {
+                        kelompok.waktuKadaluarsa = Calendar.getInstance().apply {
+                            add(Calendar.DAY_OF_YEAR, kelompok.durasiHari)
+                            set(Calendar.HOUR_OF_DAY, 0)
+                            set(Calendar.MINUTE, 0)
+                            set(Calendar.SECOND, 0)
+                        }.timeInMillis
+                    }
+                    DataTugas.simpanData(this)
+                    DataTugas.tampilkanNotifikasiKelompok(this, kelompok.id)
+                    for (kegiatan in kelompok.daftarKegiatan) {
+                        if (!kegiatan.selesai && !kegiatan.tidakSelesai) {
+                            DataTugas.aturAlarmKegiatan(this, kelompok.id, kegiatan)
+                        }
+                    }
+                    Toast.makeText(this, "Kelompok aktif", Toast.LENGTH_SHORT).show()
+                } else {
+                    kelompok.waktuKadaluarsa = null
+                    DataTugas.simpanData(this)
+                    NotificationManagerCompat.from(this).cancel(kelompok.id)
+                    Toast.makeText(this, "Kelompok dimatikan", Toast.LENGTH_SHORT).show()
+                }
+                renderKelompokDiLayar()
+            }
+
+            // Logika Sentuhan 1 (Memanjang dengan animasi halus) & Sentuhan 2 (Masuk Detail)
+            viewKartu.setOnClickListener {
+                if (idKartuTerbuka != kelompok.id) {
+                    idKartuTerbuka = kelompok.id
+                    waktuTerakhirExpand = System.currentTimeMillis()
+                    perbaruiStatusExpandKartu(animasi = true)
+                } else {
+                    val intentDetail = Intent(this, DetailKelompokActivity::class.java).apply {
+                        putExtra("ID_KELOMPOK", kelompok.id)
+                    }
+                    startActivity(intentDetail)
+                }
+            }
+
+            // Tekan lama untuk menghapus kelompok
+            viewKartu.setOnLongClickListener {
+                AlertDialog.Builder(this)
+                    .setTitle("Hapus Kelompok")
+                    .setMessage("Hapus '${kelompok.judul}'?")
+                    .setPositiveButton("Hapus") { _, _ ->
+                        DataTugas.daftarKelompok.removeAll { it.id == kelompok.id }
+                        DataTugas.simpanData(this)
+                        NotificationManagerCompat.from(this).cancel(kelompok.id)
+                        renderKelompokDiLayar()
+                    }
+                    .setNegativeButton("Batal", null)
+                    .show()
+                return@setOnLongClickListener true
+            }
+
+            wadah.addView(viewKartu)
+        }
+    }
+}

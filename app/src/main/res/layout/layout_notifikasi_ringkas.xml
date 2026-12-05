@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingVertical="8dp"
+    android:paddingHorizontal="12dp"
+    android:gravity="center_vertical"
+    android:background="@android:color/transparent">
+
+    <TextView
+        android:id="@+id/teksJudulRingkas"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Judul Kelompok"
+        android:textStyle="bold"
+        android:textSize="15sp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        style="@style/TextAppearance.Compat.Notification.Title" />
+
+    <TextView
+        android:id="@+id/teksRingkasanTugas"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="3 tugas tersisa • 0 selesai"
+        android:textSize="13sp"
+        android:layout_marginTop="2dp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        style="@style/TextAppearance.Compat.Notification.Info" />
+
+</LinearLayout>

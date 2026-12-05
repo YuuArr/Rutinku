@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="6dp"
+    app:cardCornerRadius="40dp"
+    app:cardElevation="0dp"
+    app:strokeWidth="1dp"
+    app:strokeColor="@color/garis_tepi"
+    app:cardBackgroundColor="@color/latar_kartu">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="11dp">
+
+        <ImageButton
+            android:id="@+id/btnCheckItemDetail"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Tandai Selesai"
+            android:padding="2dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_check_detail_kosong" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Baris Info Jam / Status -->
+            <LinearLayout
+                android:id="@+id/wadahWaktuItem"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:src="@android:drawable/ic_menu_recent_history"
+                    app:tint="@color/teks_sekunder" />
+
+                <TextView
+                    android:id="@+id/teksWaktuItemDetail"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="09:00 - 11:00"
+                    android:textColor="@color/teks_sekunder"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Nama Kegiatan -->
+            <TextView
+                android:id="@+id/teksNamaItemDetail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Nama Kegiatan"
+                android:textColor="@color/teks_utama"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

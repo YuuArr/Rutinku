@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="@android:color/transparent">
+
+    <!-- Judul Notifikasi -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:id="@+id/teksJudulWadah"
+        android:text="Tugas Prioritas Hari Ini"
+        android:textStyle="bold"
+        android:textSize="14sp"
+        android:paddingBottom="8dp"
+        style="@style/TextAppearance.Compat.Notification.Title" />
+
+    <!-- Wadah kosong ini akan diisi baris tugas secara otomatis oleh kode -->
+    <LinearLayout
+        android:id="@+id/wadahTugas"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+</LinearLayout>

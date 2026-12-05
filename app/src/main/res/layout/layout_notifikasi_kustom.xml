@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ini yang membuat spasi atas-bawah jadi rapat -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingVertical="4dp"
+    android:paddingHorizontal="12dp"
+    android:gravity="center_vertical"
+    android:background="@android:color/transparent">
+
+    <!-- Memakai ikon bulat buatan kita -->
+    <ImageView
+        android:id="@+id/ikonCheckbox"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:layout_marginEnd="12dp"
+        android:src="@drawable/ic_bulat_kosong"
+        android:contentDescription="Selesaikan Tugas" />
+
+    <!-- Teks sedikit dikecilkan agar proporsional -->
+    <TextView
+        android:id="@+id/teksTugasNotifikasi"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="Tugas Contoh"
+        style="@style/TextAppearance.Compat.Notification.Title"
+        android:textSize="14sp" />
+
+</LinearLayout>

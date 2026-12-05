@@ -95,7 +95,8 @@ class MainActivity : AppCompatActivity() {
         perbaruiSapaan()
         perbaruiTemaTombolTambah()
         // Kejar reset harian yang terlewat (mis. HP mati saat pukul 00:00)
-        DataTugas.jalankanResetHarianBilaPerlu(this, dariAlarmTengahMalam = false)
+        val riwayat = DataTugas.jalankanResetHarianBilaPerlu(this, dariAlarmTengahMalam = false)
+        RepoRiwayat.simpanLatar(this, riwayat)
         DataTugas.muatData(this)
         renderKelompokDiLayar()
     }

@@ -625,16 +625,22 @@ object DataTugas {
      * sehingga restart HP tidak menghapus progres, tetapi reset yang terlewat (HP mati
      * saat 00:00) tetap dijalankan.
      */
-    fun jalankanResetHarianBilaPerlu(context: Context, dariAlarmTengahMalam: Boolean) {
+    fun jalankanResetHarianBilaPerlu(context: Context, dariAlarmTengahMalam: Boolean): List<RiwayatKegiatan> {
         val prefs = context.getSharedPreferences("TugasPrefs", Context.MODE_PRIVATE)
         val tanggalHariIni = kunciTanggal(Calendar.getInstance())
         val tanggalTerakhir = prefs.getString(KUNCI_TANGGAL_RESET, null)
-        if (tanggalTerakhir == tanggalHariIni) return
+        if (tanggalTerakhir == tanggalHariIni) return emptyList()
         if (tanggalTerakhir == null && !dariAlarmTengahMalam) {
             // Pertama kali setelah update: anggap hari ini sudah di-reset agar progres tidak hilang
             prefs.edit().putString(KUNCI_TANGGAL_RESET, tanggalHariIni).apply()
-            return
+            return emptyList()
         }
+
+        // Catat hasil hari terakhir SEBELUM status di-reset. Dibaca langsung dari penyimpanan
+        // (bukan muatData) agar kelompok yang masa aktifnya baru habis tetap ikut tercatat.
+        val snapshot = if (tanggalTerakhir != null) {
+            buatSnapshotRiwayat(bacaDaftarTersimpan(context), tanggalTerakhir)
+        } else emptyList()
 
         muatData(context)
         val hariIni = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
@@ -677,6 +683,33 @@ object DataTugas {
 
         prefs.edit().putString(KUNCI_TANGGAL_RESET, tanggalHariIni).apply()
         if (adaPerubahan) simpanData(context)
+        return snapshot
+    }
+
+    /**
+     * Hasil setiap kegiatan dari kelompok yang aktif pada [tanggal].
+     * Kegiatan yang ditunda ("dimulai besok") pada tanggal itu dan belum selesai tidak dihitung.
+     */
+    fun buatSnapshotRiwayat(daftar: List<KelompokTugas>, tanggal: String): List<RiwayatKegiatan> {
+        val hasil = mutableListOf<RiwayatKegiatan>()
+        for (kelompok in daftar.filter { it.isNotifAktif }) {
+            for (keg in kelompok.daftarKegiatan) {
+                val ditundaHariItu = keg.berlakuMulai > 0L &&
+                    kunciTanggal(Calendar.getInstance().apply { timeInMillis = keg.berlakuMulai }) == tanggal
+                if (ditundaHariItu && !keg.selesai) continue
+                hasil.add(
+                    RiwayatKegiatan(
+                        tanggal = tanggal,
+                        idKelompok = kelompok.id,
+                        judulKelompok = kelompok.judul,
+                        idKegiatan = keg.id,
+                        namaKegiatan = keg.teks.replace(Regex("^\\[.*?\\]\\s*"), ""),
+                        selesai = keg.selesai
+                    )
+                )
+            }
+        }
+        return hasil
     }
 
     /** Menampilkan ulang notifikasi & memasang ulang alarm kelompok aktif (mis. setelah HP restart). */

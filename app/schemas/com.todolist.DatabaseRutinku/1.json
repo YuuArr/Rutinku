@@ -1,0 +1,63 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "1c2888b372ca0e2ec82cc0316b5ca323",
+    "entities": [
+      {
+        "tableName": "riwayat_kegiatan",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tanggal` TEXT NOT NULL, `idKelompok` INTEGER NOT NULL, `judulKelompok` TEXT NOT NULL, `idKegiatan` INTEGER NOT NULL, `namaKegiatan` TEXT NOT NULL, `selesai` INTEGER NOT NULL, PRIMARY KEY(`tanggal`, `idKelompok`, `idKegiatan`))",
+        "fields": [
+          {
+            "fieldPath": "tanggal",
+            "columnName": "tanggal",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idKelompok",
+            "columnName": "idKelompok",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "judulKelompok",
+            "columnName": "judulKelompok",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idKegiatan",
+            "columnName": "idKegiatan",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "namaKegiatan",
+            "columnName": "namaKegiatan",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "selesai",
+            "columnName": "selesai",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "tanggal",
+            "idKelompok",
+            "idKegiatan"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1c2888b372ca0e2ec82cc0316b5ca323')"
+    ]
+  }
+}

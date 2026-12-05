@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
@@ -32,6 +33,8 @@ class BuatKelompokActivity : AppCompatActivity() {
     private lateinit var petaTombolHari: Map<Int, TextView>
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Edge-to-edge di semua versi agar padding bar sistem & keyboard ditangani satu listener
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_buat_kelompok)
 
@@ -40,7 +43,13 @@ class BuatKelompokActivity : AppCompatActivity() {
         val rootBuat = findViewById<View>(R.id.rootBuatKelompok)
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootBuat) { v, insets ->
             val systemBars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            // Edge-to-edge (Android 15+): adjustResize tidak lagi berlaku, jadi tinggi keyboard
+            // ditambahkan manual agar kolom input bawah tidak tertutup
+            val keyboard = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+            v.setPadding(
+                systemBars.left, systemBars.top, systemBars.right,
+                maxOf(systemBars.bottom, keyboard.bottom)
+            )
             insets
         }
 

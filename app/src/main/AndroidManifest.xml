@@ -26,7 +26,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".BuatKelompokActivity" />
+        <activity
+            android:name=".BuatKelompokActivity"
+            android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".SinyalSelesaiReceiver" android:exported="false" />
         <receiver android:name=".PengingatReceiver" android:exported="false" />
         <!-- Receiver Widget Layar Utama -->

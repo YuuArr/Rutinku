@@ -153,8 +153,14 @@ object DataTugas {
         val warnaLatar = ContextCompat.getColor(activity, R.color.latar_aplikasi)
         val gelap = isModeGelap(activity)
 
-        activity.window.statusBarColor = warnaLatar
-        activity.window.navigationBarColor = warnaLatar
+        // Android 15+ selalu edge-to-edge: warna bar diabaikan sistem, latar layout yang terlihat.
+        // Untuk Android 10-14 warna bar tetap diatur manual.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            @Suppress("DEPRECATION")
+            activity.window.statusBarColor = warnaLatar
+            @Suppress("DEPRECATION")
+            activity.window.navigationBarColor = warnaLatar
+        }
 
         val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         controller.isAppearanceLightStatusBars = !gelap

@@ -340,6 +340,7 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     kelompok.waktuKadaluarsa = null
                     DataTugas.simpanData(this)
+                    DataTugas.batalkanAlarmKelompok(this, kelompok)
                     NotificationManagerCompat.from(this).cancel(kelompok.id)
                     Toast.makeText(this, "Kelompok dimatikan", Toast.LENGTH_SHORT).show()
                 }
@@ -366,6 +367,7 @@ class MainActivity : AppCompatActivity() {
                     .setTitle("Hapus Kelompok")
                     .setMessage("Hapus '${kelompok.judul}'?")
                     .setPositiveButton("Hapus") { _, _ ->
+                        DataTugas.batalkanAlarmKelompok(this, kelompok)
                         DataTugas.daftarKelompok.removeAll { it.id == kelompok.id }
                         DataTugas.simpanData(this)
                         NotificationManagerCompat.from(this).cancel(kelompok.id)

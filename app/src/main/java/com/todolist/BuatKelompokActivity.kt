@@ -251,6 +251,8 @@ class BuatKelompokActivity : AppCompatActivity() {
                 DataTugas.ambilIndeksWarnaAcak()
             }
 
+            // Alarm lama memakai ID kegiatan lama: batalkan sebelum kelompok diganti
+            if (kelompokLama != null) DataTugas.batalkanAlarmKelompok(this, kelompokLama)
             DataTugas.daftarKelompok.removeAll { it.id == idKelompokEdit }
 
             val langsungAktif = hariDipilih.isEmpty()

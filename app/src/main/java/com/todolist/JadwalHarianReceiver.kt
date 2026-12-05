@@ -29,6 +29,7 @@ class JadwalHarianReceiver : BroadcastReceiver() {
             } else if (kelompok.hariPengulangan.isNotEmpty() && kelompok.isNotifAktif) {
                 // Matikan kelompok terjadwal yang bukan jadwal hari ini
                 kelompok.isNotifAktif = false
+                DataTugas.batalkanAlarmKelompok(context, kelompok)
                 androidx.core.app.NotificationManagerCompat.from(context).cancel(kelompok.id)
                 adaPerubahan = true
             }

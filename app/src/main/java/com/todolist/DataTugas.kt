@@ -438,10 +438,11 @@ object DataTugas {
         val menit = parts[1].toIntOrNull() ?: return
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val kodeUnikAlarm = abs((idKelompok * 100) + kegiatan.id)
+        val kodeUnikAlarm = kodeAlarm(idKelompok, kegiatan.id)
 
         val intentMulai = Intent(context, PengingatReceiver::class.java).apply {
             putExtra("ID_KELOMPOK", idKelompok)
+            putExtra("ID_KEGIATAN", kegiatan.id)
             putExtra("NAMA_KEGIATAN", formatTeksKegiatan(kegiatan))
             putExtra("TIPE_ALARM", "MULAI")
         }
@@ -467,7 +468,7 @@ object DataTugas {
             putExtra("TIPE_ALARM", "KADALUARSA")
         }
         val pendingSelesai = PendingIntent.getBroadcast(
-            context, kodeUnikAlarm + 500000, intentSelesai,
+            context, kodeUnikAlarm + OFFSET_ALARM_KADALUARSA, intentSelesai,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -477,6 +478,27 @@ object DataTugas {
         }
 
         pasangAlarmPresisi(alarmManager, kalenderSelesai.timeInMillis, pendingSelesai)
+    }
+
+    private const val OFFSET_ALARM_KADALUARSA = 500000
+
+    private fun kodeAlarm(idKelompok: Int, idKegiatan: Int): Int = abs((idKelompok * 100) + idKegiatan)
+
+    /** Membatalkan alarm mulai & kadaluarsa milik semua kegiatan di kelompok ini. */
+    fun batalkanAlarmKelompok(context: Context, kelompok: KelompokTugas) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        for (kegiatan in kelompok.daftarKegiatan) {
+            val kode = kodeAlarm(kelompok.id, kegiatan.id)
+            for (requestCode in intArrayOf(kode, kode + OFFSET_ALARM_KADALUARSA)) {
+                // PendingIntent dicocokkan lewat requestCode + komponen (extra diabaikan)
+                val pending = PendingIntent.getBroadcast(
+                    context, requestCode, Intent(context, PengingatReceiver::class.java),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                ) ?: continue
+                alarmManager.cancel(pending)
+                pending.cancel()
+            }
+        }
     }
 
     fun jadwalkanPengecekanTengahMalam(context: Context) {

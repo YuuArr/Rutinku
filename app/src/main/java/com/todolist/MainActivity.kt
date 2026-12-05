@@ -331,6 +331,14 @@ class MainActivity : AppCompatActivity() {
                             set(Calendar.SECOND, 0)
                         }.timeInMillis
                     }
+                    val ditunda = DataTugas.tundaKegiatanYangSudahLewat(kelompok)
+                    if (ditunda.isNotEmpty()) {
+                        AlertDialog.Builder(this)
+                            .setTitle("Dimulai besok")
+                            .setMessage(DataTugas.pesanKegiatanDitunda(ditunda))
+                            .setPositiveButton("Mengerti", null)
+                            .show()
+                    }
                     DataTugas.simpanData(this)
                     DataTugas.tampilkanNotifikasiKelompok(this, kelompok.id)
                     for (kegiatan in kelompok.daftarKegiatan) {

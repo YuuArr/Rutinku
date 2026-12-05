@@ -34,7 +34,9 @@ data class ItemKegiatan(
     var waktuJam: String = "",
     var durasiJam: Int = 0,
     var selesai: Boolean = false,
-    var tidakSelesai: Boolean = false
+    var tidakSelesai: Boolean = false,
+    // Batas waktu sebelum momen ini tidak dihitung "Terlewat" (kegiatan dibuat setelah jamnya lewat)
+    var berlakuMulai: Long = 0L
 )
 
 data class KelompokTugas(
@@ -257,24 +259,9 @@ object DataTugas {
                 }
 
                 for (kegiatan in kelompok.daftarKegiatan) {
-                    if (!kegiatan.selesai && !kegiatan.tidakSelesai && kegiatan.waktuJam.isNotEmpty()) {
-                        val parts = kegiatan.waktuJam.split(":")
-                        if (parts.size == 2) {
-                            val jamMulai = parts[0].toIntOrNull() ?: continue
-                            val menitMulai = parts[1].toIntOrNull() ?: continue
-
-                            val batasWaktu = Calendar.getInstance().apply {
-                                set(Calendar.HOUR_OF_DAY, jamMulai)
-                                set(Calendar.MINUTE, menitMulai)
-                                set(Calendar.SECOND, 0)
-                                add(Calendar.HOUR_OF_DAY, kegiatan.durasiJam)
-                            }
-
-                            if (sekarang.after(batasWaktu)) {
-                                kegiatan.tidakSelesai = true
-                                adaPerubahan = true
-                            }
-                        }
+                    if (!kegiatan.selesai && !kegiatan.tidakSelesai && isTerlewat(kegiatan, sekarang)) {
+                        kegiatan.tidakSelesai = true
+                        adaPerubahan = true
                     }
                 }
             }
@@ -282,6 +269,53 @@ object DataTugas {
         if (adaPerubahan) {
             simpanData(context)
         }
+    }
+
+    /** Batas waktu kegiatan pada tanggal [acuan] (jam mulai + durasi), atau null bila tanpa jam. */
+    fun hitungBatasWaktu(kegiatan: ItemKegiatan, acuan: Calendar): Calendar? {
+        val parts = kegiatan.waktuJam.split(":")
+        if (parts.size != 2) return null
+        val jam = parts[0].toIntOrNull() ?: return null
+        val menit = parts[1].toIntOrNull() ?: return null
+        return (acuan.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, jam)
+            set(Calendar.MINUTE, menit)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.HOUR_OF_DAY, kegiatan.durasiJam)
+        }
+    }
+
+    /** Kegiatan dianggap terlewat bila batas waktunya hari ini sudah lewat dan batas itu masih berlaku. */
+    fun isTerlewat(kegiatan: ItemKegiatan, sekarang: Calendar): Boolean {
+        val batas = hitungBatasWaktu(kegiatan, sekarang) ?: return false
+        return sekarang.after(batas) && batas.timeInMillis > kegiatan.berlakuMulai
+    }
+
+    /**
+     * Kegiatan yang batas waktunya hari ini sudah lewat saat kelompok dibuat/diaktifkan
+     * tidak ditandai "Terlewat"; kegiatan itu baru berlaku mulai besok.
+     * Mengembalikan daftar kegiatan yang ditunda (untuk ditampilkan ke pengguna).
+     */
+    fun tundaKegiatanYangSudahLewat(
+        kelompok: KelompokTugas,
+        sekarang: Calendar = Calendar.getInstance()
+    ): List<ItemKegiatan> {
+        val ditunda = mutableListOf<ItemKegiatan>()
+        for (kegiatan in kelompok.daftarKegiatan) {
+            val batas = hitungBatasWaktu(kegiatan, sekarang) ?: continue
+            if (sekarang.after(batas)) {
+                kegiatan.berlakuMulai = sekarang.timeInMillis
+                ditunda.add(kegiatan)
+            }
+        }
+        return ditunda
+    }
+
+    fun pesanKegiatanDitunda(ditunda: List<ItemKegiatan>): String {
+        val daftar = ditunda.joinToString("\n") { "• ${formatTeksKegiatan(it)}" }
+        return "${ditunda.size} kegiatan sudah lewat jamnya hari ini:\n$daftar\n\n" +
+            "Kegiatan tersebut tidak dihitung terlewat dan akan dimulai besok."
     }
 
     fun pastikanSaluranNotifikasiAda(context: Context) {

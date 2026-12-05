@@ -272,6 +272,8 @@ class BuatKelompokActivity : AppCompatActivity() {
                 indeksWarna = warnaTerpilih
             )
 
+            val ditunda = if (langsungAktif) DataTugas.tundaKegiatanYangSudahLewat(kelompokBaru) else emptyList()
+
             DataTugas.daftarKelompok.add(kelompokBaru)
             DataTugas.simpanData(this)
 
@@ -285,7 +287,18 @@ class BuatKelompokActivity : AppCompatActivity() {
                 androidx.core.app.NotificationManagerCompat.from(this).cancel(idKelompokBaru)
                 Toast.makeText(this, "Tersimpan! Menunggu hari jadwal.", Toast.LENGTH_SHORT).show()
             }
-            finish()
+
+            if (ditunda.isNotEmpty()) {
+                // Beri tahu kegiatan yang jamnya sudah lewat; halaman ditutup setelah pengguna membaca
+                AlertDialog.Builder(this)
+                    .setTitle("Dimulai besok")
+                    .setMessage(DataTugas.pesanKegiatanDitunda(ditunda))
+                    .setPositiveButton("Mengerti", null)
+                    .setOnDismissListener { finish() }
+                    .show()
+            } else {
+                finish()
+            }
         }
     }
 

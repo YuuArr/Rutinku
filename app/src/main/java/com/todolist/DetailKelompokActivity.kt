@@ -92,6 +92,8 @@ class DetailKelompokActivity : AppCompatActivity() {
                 }.timeInMillis
             }
 
+            val ditunda = DataTugas.tundaKegiatanYangSudahLewat(kelompok)
+
             DataTugas.simpanData(this)
             DataTugas.tampilkanNotifikasiKelompok(this, kelompok.id)
             for (kegiatan in kelompok.daftarKegiatan) {
@@ -100,7 +102,15 @@ class DetailKelompokActivity : AppCompatActivity() {
 
             filterAktif = 0
             tampilkanDetail()
-            Toast.makeText(this, "Semua tugas di-reset!", Toast.LENGTH_SHORT).show()
+            if (ditunda.isNotEmpty()) {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Dimulai besok")
+                    .setMessage(DataTugas.pesanKegiatanDitunda(ditunda))
+                    .setPositiveButton("Mengerti", null)
+                    .show()
+            } else {
+                Toast.makeText(this, "Semua tugas di-reset!", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

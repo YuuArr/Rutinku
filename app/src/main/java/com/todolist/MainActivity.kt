@@ -20,9 +20,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,10 @@ import java.util.Calendar
 import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val BATAS_UKURAN_CADANGAN = 5 * 1024 * 1024 // 5 MB
+    }
 
     // Menyimpan ID kartu yang sedang memanjang (-1 berarti tidak ada)
     private var idKartuTerbuka: Int = -1
@@ -59,6 +65,7 @@ class MainActivity : AppCompatActivity() {
             val namaTema = TemaAplikasi.pilihBerikutnya(this)
             Pesan.tampil(this, namaTema)
         }
+        findViewById<ImageButton>(R.id.tombolMenu).setOnClickListener { tampilkanMenuLainnya(it) }
 
         // 1. Izin Notifikasi (Android 13+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -108,6 +115,122 @@ class MainActivity : AppCompatActivity() {
         renderKelompokDiLayar()
         // Streak dihitung dari database setelah riwayat terbaru tersimpan
         RepoRiwayat.simpanLatar(this, riwayat) { runOnUiThread { muatStreak() } }
+    }
+
+    // ===== Cadangkan & pulihkan data (file JSON lewat pemilih file sistem, tanpa izin penyimpanan) =====
+
+    private val peluncurEkspor = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) eksporKe(uri) }
+
+    private val peluncurImpor = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) bacaCadangan(uri) }
+
+    private fun tampilkanMenuLainnya(jangkar: View) {
+        PopupMenu(this, jangkar).apply {
+            menu.add(0, 1, 0, "Cadangkan data…")
+            menu.add(0, 2, 1, "Pulihkan dari cadangan…")
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    1 -> peluncurEkspor.launch("rutinku-cadangan-${DataTugas.kunciTanggal(Calendar.getInstance())}.json")
+                    2 -> peluncurImpor.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun eksporKe(uri: Uri) {
+        val kelompok = DataTugas.daftarKelompok.toList()
+        val hariIni = DataTugas.kunciTanggal(Calendar.getInstance())
+        lifecycleScope.launch {
+            val hasil = withContext(Dispatchers.IO) {
+                runCatching {
+                    val riwayat = DatabaseRutinku.ambil(this@MainActivity).riwayatDao().semua()
+                    val json = Cadangan.keJson(DataCadangan(tanggal = hariIni, kelompok = kelompok, riwayat = riwayat))
+                    contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                        ?: error("File tidak bisa dibuka")
+                    riwayat.size
+                }
+            }
+            hasil.onSuccess { jumlahRiwayat ->
+                tampilkanPesan("Cadangan tersimpan: ${kelompok.size} kelompok, $jumlahRiwayat catatan riwayat")
+            }.onFailure {
+                tampilkanPesan("Gagal menyimpan cadangan")
+            }
+        }
+    }
+
+    private fun bacaCadangan(uri: Uri) {
+        lifecycleScope.launch {
+            val data = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { masukan ->
+                        // Batasi ukuran agar file salah pilih yang besar tidak menghabiskan memori
+                        val byte = masukan.readNBytesAman(BATAS_UKURAN_CADANGAN + 1)
+                        if (byte.size > BATAS_UKURAN_CADANGAN) null
+                        else Cadangan.dariJson(String(byte, Charsets.UTF_8))
+                    }
+                }.getOrNull()
+            }
+            if (data == null) {
+                tampilkanPesan("File ini bukan cadangan Rutinku yang valid")
+                return@launch
+            }
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("Pulihkan cadangan?")
+                .setMessage(
+                    "Cadangan ${data.tanggal.ifEmpty { "(tanpa tanggal)" }} berisi ${data.kelompok.size} kelompok " +
+                        "dan ${data.riwayat.size} catatan riwayat.\n\n" +
+                        "Semua data saat ini akan DIGANTI dan tidak bisa dikembalikan."
+                )
+                .setPositiveButton("Ganti data") { _, _ -> terapkanCadangan(data) }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
+    }
+
+    private fun terapkanCadangan(data: DataCadangan) {
+        // Bersihkan alarm & notifikasi data lama
+        for (k in DataTugas.daftarKelompok) {
+            DataTugas.batalkanAlarmKelompok(this, k)
+            NotificationManagerCompat.from(this).cancel(k.id)
+        }
+
+        val sekarang = Calendar.getInstance()
+        Cadangan.bersihkanStatusBila(data.kelompok, data.tanggal, DataTugas.kunciTanggal(sekarang))
+        DataTugas.daftarKelompok = data.kelompok.toMutableList()
+        for (k in DataTugas.daftarKelompok.filter { it.isNotifAktif }) {
+            DataTugas.tundaKegiatanYangSudahLewat(k, sekarang)
+        }
+        DataTugas.simpanData(this)
+        DataTugas.pulihkanNotifikasiDanAlarm(this)
+        renderKelompokDiLayar()
+
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                val db = DatabaseRutinku.ambil(this@MainActivity)
+                db.runInTransaction {
+                    db.riwayatDao().hapusSemua()
+                    db.riwayatDao().simpanSemua(data.riwayat)
+                }
+            }
+            muatStreak()
+            tampilkanPesan("Data dipulihkan")
+        }
+    }
+
+    private fun java.io.InputStream.readNBytesAman(batas: Int): ByteArray {
+        val keluaran = java.io.ByteArrayOutputStream()
+        val penampung = ByteArray(8192)
+        while (keluaran.size() < batas) {
+            val n = read(penampung, 0, minOf(penampung.size, batas - keluaran.size()))
+            if (n < 0) break
+            keluaran.write(penampung, 0, n)
+        }
+        return keluaran.toByteArray()
     }
 
     // idKelompok -> jumlah hari berturut-turut semua kegiatan selesai

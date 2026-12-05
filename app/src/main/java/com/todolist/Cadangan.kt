@@ -1,0 +1,81 @@
+package com.todolist
+
+import com.google.gson.GsonBuilder
+import com.google.gson.JsonElement
+import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
+
+/** Isi file cadangan (format JSON yang bisa dibaca manusia). */
+data class DataCadangan(
+    val aplikasi: String = NAMA_APLIKASI,
+    val versi: Int = VERSI_FORMAT,
+    val tanggal: String,
+    val kelompok: List<KelompokTugas>,
+    val riwayat: List<RiwayatKegiatan>
+) {
+    companion object {
+        const val NAMA_APLIKASI = "Rutinku"
+        const val VERSI_FORMAT = 1
+    }
+}
+
+/** Ekspor/impor seluruh data (kelompok + riwayat) ke satu file JSON. */
+object Cadangan {
+    private val gson = GsonBuilder().setPrettyPrinting().create()
+
+    fun keJson(data: DataCadangan): String = gson.toJson(data)
+
+    /**
+     * Membaca file cadangan. Mengembalikan null bila bukan file cadangan Rutinku yang valid.
+     * Kelompok dinormalisasi dengan aturan yang sama seperti data tersimpan (field hilang diisi aman,
+     * durasi lama dimigrasi); baris riwayat yang tidak lengkap dibuang.
+     */
+    fun dariJson(teks: String): DataCadangan? {
+        val akar = try {
+            JsonParser.parseString(teks)
+        } catch (_: JsonParseException) {
+            return null
+        }
+        if (!akar.isJsonObject) return null
+        val obj = akar.asJsonObject
+        if (obj.get("aplikasi")?.takeIf { it.isJsonPrimitive }?.asString != DataCadangan.NAMA_APLIKASI) return null
+        val versi = obj.get("versi")?.takeIf { it.isJsonPrimitive }?.asInt ?: return null
+        if (versi > DataCadangan.VERSI_FORMAT) return null
+
+        val kelompok = obj.get("kelompok")?.let { DataTugas.parseDaftarKelompok(it.toString()) } ?: return null
+        val riwayat = obj.get("riwayat")?.let { bacaRiwayat(it) } ?: emptyList()
+        val tanggal = obj.get("tanggal")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+        return DataCadangan(tanggal = tanggal, kelompok = kelompok, riwayat = riwayat)
+    }
+
+    private fun bacaRiwayat(elemen: JsonElement): List<RiwayatKegiatan> {
+        if (!elemen.isJsonArray) return emptyList()
+        return elemen.asJsonArray.mapNotNull { baris ->
+            try {
+                val r = gson.fromJson(baris, RiwayatKegiatan::class.java) ?: return@mapNotNull null
+                // Gson dapat mengisi properti non-null Kotlin dengan null
+                val tanggal: String? = r.tanggal
+                val judul: String? = r.judulKelompok
+                val nama: String? = r.namaKegiatan
+                if (tanggal == null || DataTugas.parseKunciTanggal(tanggal) == null) return@mapNotNull null
+                r.copy(judulKelompok = judul.orEmpty(), namaKegiatan = nama.orEmpty())
+            } catch (_: JsonParseException) {
+                null
+            } catch (_: IllegalStateException) {
+                null
+            }
+        }
+    }
+
+    /** Status kegiatan dari cadangan hari lain sudah basi: mulai bersih. */
+    fun bersihkanStatusBila(kelompok: List<KelompokTugas>, tanggalCadangan: String, tanggalHariIni: String) {
+        if (tanggalCadangan == tanggalHariIni) return
+        for (k in kelompok) {
+            for (keg in k.daftarKegiatan) {
+                keg.selesai = false
+                keg.tidakSelesai = false
+                keg.berlakuMulai = 0L
+            }
+        }
+    }
+}

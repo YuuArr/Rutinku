@@ -15,6 +15,9 @@
 -keepattributes Signature, *Annotation*
 -keep class com.todolist.ItemKegiatan { <fields>; <init>(...); }
 -keep class com.todolist.KelompokTugas { <fields>; <init>(...); }
+# File cadangan (ekspor/impor) juga memakai nama field sebagai kunci JSON
+-keep class com.todolist.DataCadangan { <fields>; <init>(...); }
+-keep class com.todolist.RiwayatKegiatan { <fields>; <init>(...); }
 # TypeToken butuh info generik (Signature) saat runtime.
 -keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
 -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken

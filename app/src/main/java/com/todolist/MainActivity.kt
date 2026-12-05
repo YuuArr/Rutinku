@@ -23,7 +23,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
@@ -51,7 +50,7 @@ class MainActivity : AppCompatActivity() {
         tombolTema.contentDescription = TemaAplikasi.nama(TemaAplikasi.ambil(this))
         tombolTema.setOnClickListener {
             val namaTema = TemaAplikasi.pilihBerikutnya(this)
-            Toast.makeText(this, namaTema, Toast.LENGTH_SHORT).show()
+            Pesan.tampil(this, namaTema)
         }
 
         // 1. Izin Notifikasi (Android 13+)
@@ -98,6 +97,67 @@ class MainActivity : AppCompatActivity() {
         // Kejar reset harian yang terlewat (mis. HP mati saat pukul 00:00)
         DataTugas.jalankanResetHarianBilaPerlu(this, dariAlarmTengahMalam = false)
         DataTugas.muatData(this)
+        renderKelompokDiLayar()
+    }
+
+    private fun tampilkanPesan(pesan: String) = Pesan.tampil(this, pesan)
+
+    private fun gantiTampilDiNotifikasi(idKelompok: Int) {
+        val kelompok = DataTugas.daftarKelompok.find { it.id == idKelompok } ?: return
+        kelompok.tampilDiNotifikasi = !kelompok.tampilDiNotifikasi
+        DataTugas.simpanData(this)
+        if (kelompok.tampilDiNotifikasi && kelompok.isNotifAktif) {
+            DataTugas.tampilkanNotifikasiKelompok(this, idKelompok)
+            tampilkanPesan("Ditampilkan di panel notifikasi")
+        } else {
+            NotificationManagerCompat.from(this).cancel(idKelompok)
+            tampilkanPesan("Disembunyikan dari panel notifikasi")
+        }
+        renderKelompokDiLayar()
+    }
+
+    private fun ubahStatusAktif(idKelompok: Int, aktif: Boolean) {
+        val kelompok = DataTugas.daftarKelompok.find { it.id == idKelompok } ?: return
+        kelompok.isNotifAktif = aktif
+        if (aktif) {
+            if (kelompok.daftarKegiatan.all { it.selesai || it.tidakSelesai }) {
+                for (keg in kelompok.daftarKegiatan) {
+                    keg.selesai = false
+                    keg.tidakSelesai = false
+                }
+            }
+            if (kelompok.durasiHari > 0) {
+                kelompok.waktuKadaluarsa = Calendar.getInstance().apply {
+                    add(Calendar.DAY_OF_YEAR, kelompok.durasiHari)
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                }.timeInMillis
+            }
+            val ditunda = DataTugas.tundaKegiatanYangSudahLewat(kelompok)
+            DataTugas.simpanData(this)
+            DataTugas.tampilkanNotifikasiKelompok(this, idKelompok)
+            for (kegiatan in kelompok.daftarKegiatan) {
+                if (!kegiatan.selesai && !kegiatan.tidakSelesai) {
+                    DataTugas.aturAlarmKegiatan(this, idKelompok, kegiatan)
+                }
+            }
+            if (ditunda.isNotEmpty()) {
+                AlertDialog.Builder(this)
+                    .setTitle("Dimulai besok")
+                    .setMessage(DataTugas.pesanKegiatanDitunda(ditunda))
+                    .setPositiveButton("Mengerti", null)
+                    .show()
+            } else {
+                tampilkanPesan("Kelompok aktif")
+            }
+        } else {
+            kelompok.waktuKadaluarsa = null
+            DataTugas.simpanData(this)
+            DataTugas.batalkanAlarmKelompok(this, kelompok)
+            NotificationManagerCompat.from(this).cancel(idKelompok)
+            tampilkanPesan("Kelompok dimatikan")
+        }
         renderKelompokDiLayar()
     }
 
@@ -273,18 +333,9 @@ class MainActivity : AppCompatActivity() {
             btnLonceng.setColorFilter(warnaTeks)
             btnLonceng.alpha = if (kelompok.tampilDiNotifikasi) 1.0f else 0.35f
 
-            btnLonceng.setOnClickListener {
-                kelompok.tampilDiNotifikasi = !kelompok.tampilDiNotifikasi
-                DataTugas.simpanData(this)
-                if (kelompok.tampilDiNotifikasi && kelompok.isNotifAktif) {
-                    DataTugas.tampilkanNotifikasiKelompok(this, kelompok.id)
-                    Toast.makeText(this, "Ditampilkan di panel notifikasi", Toast.LENGTH_SHORT).show()
-                } else {
-                    NotificationManagerCompat.from(this).cancel(kelompok.id)
-                    Toast.makeText(this, "Disembunyikan dari panel notifikasi", Toast.LENGTH_SHORT).show()
-                }
-                renderKelompokDiLayar()
-            }
+            // Listener hanya memegang ID: objek kelompok bisa diganti saat data dimuat ulang
+            val idKelompok = kelompok.id
+            btnLonceng.setOnClickListener { gantiTampilDiNotifikasi(idKelompok) }
 
             // Siapkan teks ringkasan lebih awal agar siap saat dianimasikan memanjang
             val sb = StringBuilder()
@@ -303,48 +354,7 @@ class MainActivity : AppCompatActivity() {
             toggle.setOnCheckedChangeListener(null)
             toggle.isChecked = kelompok.isNotifAktif
 
-            toggle.setOnCheckedChangeListener { _, isChecked ->
-                kelompok.isNotifAktif = isChecked
-                if (isChecked) {
-                    if (kelompok.daftarKegiatan.all { it.selesai || it.tidakSelesai }) {
-                        for (keg in kelompok.daftarKegiatan) {
-                            keg.selesai = false
-                            keg.tidakSelesai = false
-                        }
-                    }
-                    if (kelompok.durasiHari > 0) {
-                        kelompok.waktuKadaluarsa = Calendar.getInstance().apply {
-                            add(Calendar.DAY_OF_YEAR, kelompok.durasiHari)
-                            set(Calendar.HOUR_OF_DAY, 0)
-                            set(Calendar.MINUTE, 0)
-                            set(Calendar.SECOND, 0)
-                        }.timeInMillis
-                    }
-                    val ditunda = DataTugas.tundaKegiatanYangSudahLewat(kelompok)
-                    if (ditunda.isNotEmpty()) {
-                        AlertDialog.Builder(this)
-                            .setTitle("Dimulai besok")
-                            .setMessage(DataTugas.pesanKegiatanDitunda(ditunda))
-                            .setPositiveButton("Mengerti", null)
-                            .show()
-                    }
-                    DataTugas.simpanData(this)
-                    DataTugas.tampilkanNotifikasiKelompok(this, kelompok.id)
-                    for (kegiatan in kelompok.daftarKegiatan) {
-                        if (!kegiatan.selesai && !kegiatan.tidakSelesai) {
-                            DataTugas.aturAlarmKegiatan(this, kelompok.id, kegiatan)
-                        }
-                    }
-                    Toast.makeText(this, "Kelompok aktif", Toast.LENGTH_SHORT).show()
-                } else {
-                    kelompok.waktuKadaluarsa = null
-                    DataTugas.simpanData(this)
-                    DataTugas.batalkanAlarmKelompok(this, kelompok)
-                    NotificationManagerCompat.from(this).cancel(kelompok.id)
-                    Toast.makeText(this, "Kelompok dimatikan", Toast.LENGTH_SHORT).show()
-                }
-                renderKelompokDiLayar()
-            }
+            toggle.setOnCheckedChangeListener { _, isChecked -> ubahStatusAktif(idKelompok, isChecked) }
 
             // Logika Sentuhan 1 (Memanjang dengan animasi halus) & Sentuhan 2 (Masuk Detail)
             viewKartu.setOnClickListener {
@@ -366,10 +376,11 @@ class MainActivity : AppCompatActivity() {
                     .setTitle("Hapus Kelompok")
                     .setMessage("Hapus '${kelompok.judul}'?")
                     .setPositiveButton("Hapus") { _, _ ->
-                        DataTugas.batalkanAlarmKelompok(this, kelompok)
-                        DataTugas.daftarKelompok.removeAll { it.id == kelompok.id }
+                        val terkini = DataTugas.daftarKelompok.find { it.id == idKelompok }
+                        if (terkini != null) DataTugas.batalkanAlarmKelompok(this, terkini)
+                        DataTugas.daftarKelompok.removeAll { it.id == idKelompok }
                         DataTugas.simpanData(this)
-                        NotificationManagerCompat.from(this).cancel(kelompok.id)
+                        NotificationManagerCompat.from(this).cancel(idKelompok)
                         renderKelompokDiLayar()
                     }
                     .setNegativeButton("Batal", null)

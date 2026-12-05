@@ -14,7 +14,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -205,7 +204,7 @@ class BuatKelompokActivity : AppCompatActivity() {
         btnSimpan.setOnClickListener {
             val judul = inputJudul.text.toString().trim()
             if (judul.isEmpty()) {
-                Toast.makeText(this, "Judul kelompok tidak boleh kosong!", Toast.LENGTH_SHORT).show()
+                Pesan.tampil(this, "Judul kelompok tidak boleh kosong!")
                 return@setOnClickListener
             }
 
@@ -225,7 +224,7 @@ class BuatKelompokActivity : AppCompatActivity() {
             }
 
             if (listKegiatanMentah.isEmpty()) {
-                Toast.makeText(this, "Minimal isi 1 kegiatan!", Toast.LENGTH_SHORT).show()
+                Pesan.tampil(this, "Minimal isi 1 kegiatan!")
                 return@setOnClickListener
             }
 
@@ -296,10 +295,10 @@ class BuatKelompokActivity : AppCompatActivity() {
                 for (kegiatan in kelompokBaru.daftarKegiatan) {
                     DataTugas.aturAlarmKegiatan(this, idKelompokBaru, kegiatan)
                 }
-                Toast.makeText(this, "Tersimpan & diaktifkan!", Toast.LENGTH_SHORT).show()
+                Pesan.tampil(this, "Tersimpan & diaktifkan!")
             } else {
                 androidx.core.app.NotificationManagerCompat.from(this).cancel(idKelompokBaru)
-                Toast.makeText(this, "Tersimpan! Menunggu hari jadwal.", Toast.LENGTH_SHORT).show()
+                Pesan.tampil(this, "Tersimpan! Menunggu hari jadwal.")
             }
 
             if (ditunda.isNotEmpty()) {

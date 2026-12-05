@@ -13,7 +13,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.card.MaterialCardView
@@ -109,7 +108,7 @@ class DetailKelompokActivity : AppCompatActivity() {
                     .setPositiveButton("Mengerti", null)
                     .show()
             } else {
-                Toast.makeText(this, "Semua tugas di-reset!", Toast.LENGTH_SHORT).show()
+                Pesan.tampil(this, "Semua tugas di-reset!")
             }
         }
     }
@@ -306,15 +305,19 @@ class DetailKelompokActivity : AppCompatActivity() {
             }
 
             // Klik tombol lingkaran centang untuk mengubah status selesai
+            // Cari ulang lewat ID saat diklik: objek bisa diganti bila data dimuat ulang (receiver/notifikasi)
+            val idKegiatan = kegiatan.id
             btnCheck.setOnClickListener {
-                kegiatan.selesai = !kegiatan.selesai
-                if (kegiatan.selesai) {
-                    kegiatan.tidakSelesai = false
+                val kegTerkini = DataTugas.daftarKelompok.find { it.id == idKelompok }
+                    ?.daftarKegiatan?.find { it.id == idKegiatan } ?: return@setOnClickListener
+                kegTerkini.selesai = !kegTerkini.selesai
+                if (kegTerkini.selesai) {
+                    kegTerkini.tidakSelesai = false
                 }
 
                 DataTugas.simpanData(this)
                 // Notifikasi otomatis disembunyikan bila semua kegiatan sudah beres
-                DataTugas.tampilkanNotifikasiKelompok(this, kelompok.id)
+                DataTugas.tampilkanNotifikasiKelompok(this, idKelompok)
                 tampilkanDetail()
             }
 

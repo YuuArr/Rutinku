@@ -203,6 +203,17 @@ object DataTugas {
     }
 
     /**
+     * Membaca data tersimpan TANPA mengganti [daftarKelompok].
+     * Dipakai widget: kalau widget memanggil muatData(), objek yang sedang dipegang layar
+     * aplikasi menjadi basi dan klik berikutnya tidak berpengaruh.
+     */
+    fun bacaDaftarTersimpan(context: Context): List<KelompokTugas> {
+        val prefs = context.getSharedPreferences("TugasPrefs", Context.MODE_PRIVATE)
+        val jsonText = prefs.getString("DATA_KELOMPOK", null) ?: return emptyList()
+        return parseDaftarKelompok(jsonText).orEmpty()
+    }
+
+    /**
      * Mengubah JSON tersimpan menjadi daftar kelompok.
      * Mengembalikan null bila JSON rusak. Field yang hilang (data versi lama)
      * diisi nilai aman karena Gson bisa mengisi properti non-null Kotlin dengan null.
@@ -311,6 +322,7 @@ object DataTugas {
         for (kegiatan in kelompok.daftarKegiatan) {
             if (kegiatan.selesai || kegiatan.tidakSelesai) continue
             val batas = hitungBatasWaktu(kegiatan, sekarang) ?: continue
+            if (batas.timeInMillis <= kegiatan.berlakuMulai) continue // sudah ditunda sebelumnya
             if (sekarang.after(batas)) {
                 kegiatan.berlakuMulai = sekarang.timeInMillis
                 ditunda.add(kegiatan)

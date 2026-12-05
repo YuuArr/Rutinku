@@ -72,6 +72,8 @@ class LogikaWaktuTest {
         val ditunda = DataTugas.tundaKegiatanYangSudahLewat(kelompok, sekarang)
 
         assertEquals(listOf(1), ditunda.map { it.id })            // hanya 08:00 yang ditunda
+        // Switch ditekan lagi di hari yang sama: tidak ada pemberitahuan ulang
+        assertTrue(DataTugas.tundaKegiatanYangSudahLewat(kelompok, jam(20, 5)).isEmpty())
         assertFalse(DataTugas.isTerlewat(kelompok.daftarKegiatan[0], jam(21)))           // hari ini aman
         assertTrue(DataTugas.isTerlewat(kelompok.daftarKegiatan[0], jam(9, hariTambah = 1))) // besok dihitung
     }

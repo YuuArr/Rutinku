@@ -21,16 +21,17 @@ class WidgetTugasProvider : AppWidgetProvider() {
 
         // Mengambil daftar kandidat kelompok & kelompok aktif untuk widget tertentu
         fun ambilDataWidget(context: Context, appWidgetId: Int): Pair<KelompokTugas?, List<KelompokTugas>> {
-            DataTugas.muatData(context)
+            // Baca salinan sendiri; jangan ganti DataTugas.daftarKelompok yang dipakai layar aplikasi
+            val semuaKelompok = DataTugas.bacaDaftarTersimpan(context)
             val prefs = context.getSharedPreferences("WidgetPrefs", Context.MODE_PRIVATE)
             val modeOtomatis = prefs.getBoolean("WIDGET_AUTO_$appWidgetId", true)
 
             if (modeOtomatis) {
                 val hariIni = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
                 // Ambil semua kelompok yang dijadwalkan hari ini atau kelompok non-jadwal yang sedang aktif
-                val kandidatHariIni = DataTugas.daftarKelompok.filter {
+                val kandidatHariIni = semuaKelompok.filter {
                     it.hariPengulangan.contains(hariIni) || (it.hariPengulangan.isEmpty() && it.isNotifAktif)
-                }.ifEmpty { DataTugas.daftarKelompok.toList() }
+                }.ifEmpty { semuaKelompok }
 
                 if (kandidatHariIni.isEmpty()) return Pair(null, emptyList())
 
@@ -39,8 +40,8 @@ class WidgetTugasProvider : AppWidgetProvider() {
                 return Pair(kandidatHariIni[indeksAman], kandidatHariIni)
             } else {
                 val idTersimpan = prefs.getInt("WIDGET_KELOMPOK_$appWidgetId", -1)
-                val kelompok = DataTugas.daftarKelompok.find { it.id == idTersimpan }
-                    ?: DataTugas.daftarKelompok.firstOrNull()
+                val kelompok = semuaKelompok.find { it.id == idTersimpan }
+                    ?: semuaKelompok.firstOrNull()
                 val listTunggal = if (kelompok != null) listOf(kelompok) else emptyList()
                 return Pair(kelompok, listTunggal)
             }

@@ -16,9 +16,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -76,7 +78,8 @@ fun BarisKegiatan(
     modifier: Modifier = Modifier,
     keterangan: String? = null,
     warnaKeterangan: Color? = null,
-    tampilCatatan: Boolean = false
+    tampilCatatan: Boolean = false,
+    onFokus: (() -> Unit)? = null
 ) {
     val selesai = status == StatusKegiatan.SELESAI
     val bisaDicentang = status != StatusKegiatan.DITUNDA
@@ -137,6 +140,9 @@ fun BarisKegiatan(
                     )
                 }
             }
+        }
+        if (onFokus != null) {
+            IconButton(onClick = onFokus) { Icon(Icons.Outlined.Timer, contentDescription = "Mulai fokus") }
         }
         Checkbox(checked = selesai, onCheckedChange = onCentang, enabled = bisaDicentang)
     }

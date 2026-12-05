@@ -1,0 +1,321 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "b40be0af21ab312df7bfc33cd25d5f5f",
+    "entities": [
+      {
+        "tableName": "riwayat_kegiatan",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tanggal` TEXT NOT NULL, `idKelompok` INTEGER NOT NULL, `judulKelompok` TEXT NOT NULL, `idKegiatan` INTEGER NOT NULL, `namaKegiatan` TEXT NOT NULL, `selesai` INTEGER NOT NULL, PRIMARY KEY(`tanggal`, `idKelompok`, `idKegiatan`))",
+        "fields": [
+          {
+            "fieldPath": "tanggal",
+            "columnName": "tanggal",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idKelompok",
+            "columnName": "idKelompok",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "judulKelompok",
+            "columnName": "judulKelompok",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idKegiatan",
+            "columnName": "idKegiatan",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "namaKegiatan",
+            "columnName": "namaKegiatan",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "selesai",
+            "columnName": "selesai",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "tanggal",
+            "idKelompok",
+            "idKegiatan"
+          ]
+        }
+      },
+      {
+        "tableName": "kelompok",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `posisi` INTEGER NOT NULL, `judul` TEXT NOT NULL, `hariPengulangan` TEXT NOT NULL, `isNotifAktif` INTEGER NOT NULL, `tampilDiNotifikasi` INTEGER NOT NULL, `durasiHari` INTEGER NOT NULL, `waktuKadaluarsa` INTEGER, `indeksWarna` INTEGER NOT NULL, `urutanManual` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "posisi",
+            "columnName": "posisi",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "judul",
+            "columnName": "judul",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hariPengulangan",
+            "columnName": "hariPengulangan",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isNotifAktif",
+            "columnName": "isNotifAktif",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tampilDiNotifikasi",
+            "columnName": "tampilDiNotifikasi",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durasiHari",
+            "columnName": "durasiHari",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "waktuKadaluarsa",
+            "columnName": "waktuKadaluarsa",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "indeksWarna",
+            "columnName": "indeksWarna",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "urutanManual",
+            "columnName": "urutanManual",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "kegiatan",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`idKelompok` INTEGER NOT NULL, `id` INTEGER NOT NULL, `posisi` INTEGER NOT NULL, `teks` TEXT NOT NULL, `waktuJam` TEXT NOT NULL, `durasiMenit` INTEGER NOT NULL, `selesai` INTEGER NOT NULL, `tidakSelesai` INTEGER NOT NULL, `berlakuMulai` INTEGER NOT NULL, `pengingatSebelumMenit` INTEGER NOT NULL, `hariKhusus` TEXT NOT NULL, `catatan` TEXT NOT NULL, PRIMARY KEY(`idKelompok`, `id`), FOREIGN KEY(`idKelompok`) REFERENCES `kelompok`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "idKelompok",
+            "columnName": "idKelompok",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "posisi",
+            "columnName": "posisi",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "teks",
+            "columnName": "teks",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "waktuJam",
+            "columnName": "waktuJam",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durasiMenit",
+            "columnName": "durasiMenit",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "selesai",
+            "columnName": "selesai",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tidakSelesai",
+            "columnName": "tidakSelesai",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "berlakuMulai",
+            "columnName": "berlakuMulai",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pengingatSebelumMenit",
+            "columnName": "pengingatSebelumMenit",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hariKhusus",
+            "columnName": "hariKhusus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catatan",
+            "columnName": "catatan",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "idKelompok",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_kegiatan_idKelompok",
+            "unique": false,
+            "columnNames": [
+              "idKelompok"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_kegiatan_idKelompok` ON `${TABLE_NAME}` (`idKelompok`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "kelompok",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "idKelompok"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sesi_fokus",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tanggal` TEXT NOT NULL, `idKelompok` INTEGER NOT NULL, `judulKelompok` TEXT NOT NULL, `idKegiatan` INTEGER NOT NULL, `namaKegiatan` TEXT NOT NULL, `mulai` INTEGER NOT NULL, `selesai` INTEGER NOT NULL, `rencanaMenit` INTEGER NOT NULL, `detikFokus` INTEGER NOT NULL, `tuntas` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tanggal",
+            "columnName": "tanggal",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idKelompok",
+            "columnName": "idKelompok",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "judulKelompok",
+            "columnName": "judulKelompok",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idKegiatan",
+            "columnName": "idKegiatan",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "namaKegiatan",
+            "columnName": "namaKegiatan",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mulai",
+            "columnName": "mulai",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "selesai",
+            "columnName": "selesai",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rencanaMenit",
+            "columnName": "rencanaMenit",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detikFokus",
+            "columnName": "detikFokus",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tuntas",
+            "columnName": "tuntas",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b40be0af21ab312df7bfc33cd25d5f5f')"
+    ]
+  }
+}

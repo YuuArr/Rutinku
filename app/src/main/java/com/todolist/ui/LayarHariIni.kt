@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,24 +27,32 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.todolist.DataTugas
 import com.todolist.DataTugas.StatusKegiatan
+import com.todolist.Fokus
+import com.todolist.KeadaanFokus
+import kotlinx.coroutines.delay
 import com.todolist.ui.tema.warnaAksen
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
 @Composable
-fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, padding: PaddingValues) {
+fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (Int, Int) -> Unit, padding: PaddingValues) {
     val daftar by vm.daftar.collectAsStateWithLifecycle()
     val sekarang by vm.sekarang.collectAsStateWithLifecycle()
+    val fokus by Fokus.keadaan(LocalContext.current).collectAsStateWithLifecycle()
     val semua = daftar
     if (semua == null) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -59,12 +69,14 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, padding: Paddi
         modifier = Modifier.fillMaxSize()
     ) {
         item { KepalaHariIni(sekarang, selesai, lini.size) }
+        fokus?.let { f -> item { KartuSesiFokus(f) { bukaFokus(-1, -1) } } }
         item { KolomTambahCepat(semua, vm::tambahCepat, Modifier.padding(bottom = 8.dp)) }
         if (berikutnya != null) {
             item {
                 KartuBerikutnya(
                     berikutnya, sekarang,
                     onSelesai = { vm.tandai(berikutnya.kelompok.id, berikutnya.kegiatan.id, true) },
+                    onFokus = { bukaFokus(berikutnya.kelompok.id, berikutnya.kegiatan.id) },
                     onBuka = { bukaDetail(berikutnya.kelompok.id) }
                 )
             }
@@ -147,7 +159,7 @@ fun CincinProgres(selesai: Int, total: Int, ukuran: Int = 72) {
 
 @Composable
 private fun KartuBerikutnya(
-    item: DataTugas.KegiatanTerjadwal, sekarang: Calendar, onSelesai: () -> Unit, onBuka: () -> Unit
+    item: DataTugas.KegiatanTerjadwal, sekarang: Calendar, onSelesai: () -> Unit, onFokus: () -> Unit, onBuka: () -> Unit
 ) {
     val status = DataTugas.statusKegiatan(item.kegiatan, sekarang)
     Card(
@@ -174,12 +186,50 @@ private fun KartuBerikutnya(
             HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f))
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onFokus) {
+                    Icon(Icons.Outlined.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Mulai fokus")
+                }
                 FilledTonalButton(onClick = onSelesai) {
                     Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Tandai selesai")
+                    Text("Selesai")
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun KartuSesiFokus(k: KeadaanFokus, onBuka: () -> Unit) {
+    var kini by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(k) {
+        while (true) {
+            kini = System.currentTimeMillis()
+            if (k.dijeda) break
+            delay(1_000)
+        }
+    }
+    Card(
+        onClick = onBuka,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (k.dijeda) "Fokus dijeda" else "Sedang fokus", style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+                Text(k.namaKegiatan, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+            Text(
+                Fokus.teksDurasiJam(k.msSisa(kini)), style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer
+            )
         }
     }
 }

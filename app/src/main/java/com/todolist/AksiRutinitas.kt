@@ -229,13 +229,17 @@ object AksiRutinitas {
         val dao = DatabaseRutinku.ambil(context).riwayatDao()
         dao.hapusSemua()
         if (data.riwayat.isNotEmpty()) dao.simpanSemua(data.riwayat)
+        val fokusDao = DatabaseRutinku.ambil(context).fokusDao()
+        fokusDao.hapusSemua()
+        if (data.sesiFokus.isNotEmpty()) fokusDao.simpanSemua(data.sesiFokus)
         segarkanStatus(context).filter { it.isNotifAktif }.forEach { selaraskan(context, it) }
     }
 
     suspend fun buatCadangan(context: Context): DataCadangan = DataCadangan(
         tanggal = DataTugas.kunciTanggal(Calendar.getInstance()),
         kelompok = repo(context).semua(),
-        riwayat = DatabaseRutinku.ambil(context).riwayatDao().semua()
+        riwayat = DatabaseRutinku.ambil(context).riwayatDao().semua(),
+        sesiFokus = DatabaseRutinku.ambil(context).fokusDao().semua()
     )
 
     /** Jumlah warna aksen kartu (lihat palet di ui.tema). */

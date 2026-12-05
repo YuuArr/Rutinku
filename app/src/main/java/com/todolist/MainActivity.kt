@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
 
     /** Kelompok yang diminta dibuka dari notifikasi/widget. */
     private var bukaKelompok by mutableStateOf<Int?>(null)
+    private var bukaFokus by mutableStateOf(false)
 
     private val mintaIzinNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -34,7 +35,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val tema by Setelan.tema(this).collectAsStateWithLifecycle()
             TemaRutinku(tema) {
-                AplikasiRutinku(vm, bukaKelompok, sudahDibuka = { bukaKelompok = null })
+                AplikasiRutinku(vm, bukaKelompok, bukaFokus, sudahDibuka = { bukaKelompok = null; bukaFokus = false })
             }
         }
         mintaIzinNotifikasiSekali()
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private fun bacaIntent(intent: Intent?) {
         val id = intent?.getIntExtra(Notifikasi.EXTRA_ID_KELOMPOK, -1) ?: -1
         if (id != -1) bukaKelompok = id
+        if (intent?.getBooleanExtra(Fokus.EXTRA_BUKA_FOKUS, false) == true) bukaFokus = true
     }
 
     private fun mintaIzinNotifikasiSekali() {

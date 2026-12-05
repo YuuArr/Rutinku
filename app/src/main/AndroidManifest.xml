@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Mode fokus: menyalakan Jangan Ganggu (pengguna tetap harus memberi akses di Pengaturan) -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <application
         android:name=".AplikasiTugas"
         android:allowBackup="true"
@@ -28,6 +30,7 @@
         <receiver android:name=".SinyalSelesaiReceiver" android:exported="false" />
         <receiver android:name=".PengingatReceiver" android:exported="false" />
         <receiver android:name=".RingkasanReceiver" android:exported="false" />
+        <receiver android:name=".FokusReceiver" android:exported="false" />
         <!-- Receiver Widget Layar Utama (Glance) -->
         <receiver
             android:name=".WidgetTugasProvider"

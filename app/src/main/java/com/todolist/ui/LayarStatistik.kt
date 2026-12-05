@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import com.todolist.DatabaseRutinku
 import com.todolist.KegiatanTerlewat
 import com.todolist.RepoRiwayat
 import com.todolist.RingkasanHari
+import com.todolist.data.RekapFokus
 import com.todolist.data.RepoRutinitas
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +58,8 @@ data class DataStatistik(
     val deret7: List<Pair<Calendar, RingkasanHari?>>,
     val seringTerlewat: List<KegiatanTerlewat>,
     val streakKelompok: List<Pair<String, Int>>,
+    val fokus7: List<RekapFokus>,
+    val menitFokusHariIni: Int,
     val adaRiwayat: Boolean
 )
 
@@ -72,6 +76,8 @@ class StatistikViewModel(app: Application) : AndroidViewModel(app) {
         val streak = RepoRiwayat.petaStreak(app, kelompok)
         val kemarin = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
         val deret7 = RepoRiwayat.deretHarian(ringkasan30, kemarin, 7)
+        val fokusDao = DatabaseRutinku.ambil(app).fokusDao()
+        val dari7 = DataTugas.kunciTanggal(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -6) })
         _data.value = DataStatistik(
             persen7 = RepoRiwayat.persenSelesai(deret7.mapNotNull { it.second }),
             persen30 = RepoRiwayat.persenSelesai(ringkasan30),
@@ -79,6 +85,8 @@ class StatistikViewModel(app: Application) : AndroidViewModel(app) {
             deret7 = deret7,
             seringTerlewat = dao.palingSeringTerlewat(dari30, 5),
             streakKelompok = kelompok.map { it.judul to (streak[it.id] ?: 0) }.sortedByDescending { it.second },
+            fokus7 = fokusDao.rekapSejak(dari7),
+            menitFokusHariIni = (fokusDao.detikPadaTanggal(DataTugas.kunciTanggal(Calendar.getInstance())) / 60).toInt(),
             adaRiwayat = ringkasan30.isNotEmpty()
         )
     }
@@ -118,6 +126,21 @@ fun LayarStatistik(padding: PaddingValues, vm: StatistikViewModel = viewModel())
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        }
+        item {
+            KartuBagian("Rencana vs realisasi fokus (7 hari)") {
+                Text(
+                    "Hari ini fokus ",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (d.fokus7.isEmpty()) {
+                    Text(
+                        "Belum ada sesi fokus. Mulai dari kartu \"Berikutnya\" di Hari ini.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                d.fokus7.forEach { BarisRealisasi(it) }
             }
         }
         item {
@@ -209,5 +232,30 @@ private fun GrafikMingguan(deret: List<Pair<Calendar, RingkasanHari?>>) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BarisRealisasi(r: RekapFokus) {
+    val persen = r.persenRealisasi
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(r.namaKegiatan, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                persen?.let { "%" } ?: "–", fontWeight = FontWeight.SemiBold,
+                color = if ((persen ?: 0) > 100) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+            )
+        }
+        LinearProgressIndicator(
+            progress = { ((persen ?: 0) / 100f).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            drawStopIndicator = {}
+        )
+        Text(
+            " sesi · rata-rata  dari rencana " +
+                DataTugas.teksDurasi(if (r.jumlahSesi == 0) 0 else r.rencanaMenit / r.jumlahSesi),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

@@ -41,6 +41,25 @@ class DatabaseRutinkuTest {
     }
 
     @Test
+    fun migrasi2ke3_tabelSesiFokusDitambahkan() = runBlocking {
+        helper.createDatabase(NAMA_DB_3, 2).apply {
+            execSQL(
+                "INSERT INTO kelompok (id, posisi, judul, hariPengulangan, isNotifAktif, tampilDiNotifikasi, " +
+                    "durasiHari, waktuKadaluarsa, indeksWarna, urutanManual) VALUES (1, 0, 'Pagi', '', 1, 1, 0, NULL, 0, 0)"
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(NAMA_DB_3, 3, true).close()
+
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, DatabaseRutinku::class.java, NAMA_DB_3
+        ).build()
+        assertEquals("Pagi", db.rutinitasDao().satu(1)!!.kelompok.judul)
+        assertEquals(0L, db.fokusDao().detikPadaTanggal("2026-12-05"))
+        db.close()
+    }
+
+    @Test
     fun hapusKelompok_ikutMenghapusKegiatan() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, DatabaseRutinku::class.java
@@ -58,5 +77,6 @@ class DatabaseRutinkuTest {
 
     private companion object {
         const val NAMA_DB = "uji-migrasi.db"
+        const val NAMA_DB_3 = "uji-migrasi-3.db"
     }
 }

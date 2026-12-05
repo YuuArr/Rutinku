@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonElement
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
+import com.todolist.data.SesiFokus
 
 /** Isi file cadangan (format JSON yang bisa dibaca manusia). */
 data class DataCadangan(
@@ -11,11 +12,13 @@ data class DataCadangan(
     val versi: Int = VERSI_FORMAT,
     val tanggal: String,
     val kelompok: List<KelompokTugas>,
-    val riwayat: List<RiwayatKegiatan>
+    val riwayat: List<RiwayatKegiatan>,
+    // Sejak format versi 2; cadangan versi 1 tidak memilikinya
+    val sesiFokus: List<SesiFokus> = emptyList()
 ) {
     companion object {
         const val NAMA_APLIKASI = "Rutinku"
-        const val VERSI_FORMAT = 1
+        const val VERSI_FORMAT = 2
     }
 }
 
@@ -44,8 +47,9 @@ object Cadangan {
 
         val kelompok = obj.get("kelompok")?.let { DataTugas.parseDaftarKelompok(it.toString()) } ?: return null
         val riwayat = obj.get("riwayat")?.let { bacaRiwayat(it) } ?: emptyList()
+        val sesiFokus = obj.get("sesiFokus")?.let { bacaSesiFokus(it) } ?: emptyList()
         val tanggal = obj.get("tanggal")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-        return DataCadangan(tanggal = tanggal, kelompok = kelompok, riwayat = riwayat)
+        return DataCadangan(tanggal = tanggal, kelompok = kelompok, riwayat = riwayat, sesiFokus = sesiFokus)
     }
 
     private fun bacaRiwayat(elemen: JsonElement): List<RiwayatKegiatan> {
@@ -59,6 +63,25 @@ object Cadangan {
                 val nama: String? = r.namaKegiatan
                 if (tanggal == null || DataTugas.parseKunciTanggal(tanggal) == null) return@mapNotNull null
                 r.copy(judulKelompok = judul.orEmpty(), namaKegiatan = nama.orEmpty())
+            } catch (_: JsonParseException) {
+                null
+            } catch (_: IllegalStateException) {
+                null
+            }
+        }
+    }
+
+    private fun bacaSesiFokus(elemen: JsonElement): List<SesiFokus> {
+        if (!elemen.isJsonArray) return emptyList()
+        return elemen.asJsonArray.mapNotNull { baris ->
+            try {
+                val s = gson.fromJson(baris, SesiFokus::class.java) ?: return@mapNotNull null
+                val tanggal: String? = s.tanggal
+                val judul: String? = s.judulKelompok
+                val nama: String? = s.namaKegiatan
+                if (tanggal == null || DataTugas.parseKunciTanggal(tanggal) == null) return@mapNotNull null
+                // ID dibuat ulang oleh database saat dipulihkan
+                s.copy(id = 0, judulKelompok = judul.orEmpty(), namaKegiatan = nama.orEmpty())
             } catch (_: JsonParseException) {
                 null
             } catch (_: IllegalStateException) {

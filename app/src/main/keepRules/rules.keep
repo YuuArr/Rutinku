@@ -24,3 +24,4 @@
 
 # --- Glance: ActionCallback dibuat lewat refleksi dari nama kelasnya ---
 -keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
+-keep class com.todolist.data.SesiFokus { <fields>; <init>(...); }

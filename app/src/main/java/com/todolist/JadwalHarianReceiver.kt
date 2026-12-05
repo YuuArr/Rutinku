@@ -21,6 +21,7 @@ class JadwalHarianReceiver : BroadcastReceiver() {
                 AksiRutinitas.jalankanResetHarianBilaPerlu(context, dariAlarmTengahMalam = false)
                 AksiRutinitas.segarkanStatus(context)
                 AksiRutinitas.pulihkan(context)
+                Fokus.segarkan(context)
                 jadwalkanUlang(context)
             }
         }

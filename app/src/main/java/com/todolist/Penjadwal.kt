@@ -52,7 +52,7 @@ object Penjadwal {
     private fun pending(context: Context, kode: Int, intent: Intent): PendingIntent =
         PendingIntent.getBroadcast(context, kode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    private fun pasangPresisi(context: Context, waktuMillis: Long, pendingIntent: PendingIntent) {
+    fun pasangPresisi(context: Context, waktuMillis: Long, pendingIntent: PendingIntent) {
         val am = alarmManager(context)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {

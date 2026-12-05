@@ -58,7 +58,7 @@ private enum class Saring(val label: String) { SEMUA("Semua"), TERSISA("Tersisa"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) -> Unit) {
+fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) -> Unit, fokus: (Int) -> Unit) {
     val daftar by vm.daftar.collectAsStateWithLifecycle()
     val sekarang by vm.sekarang.collectAsStateWithLifecycle()
     val kelompok = daftar?.find { it.id == id }
@@ -176,7 +176,10 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
                     kegiatan = keg,
                     status = status[keg.id] ?: StatusKegiatan.MENUNGGU,
                     onCentang = { if (kelompok.isNotifAktif) vm.tandai(id, keg.id, it) },
-                    tampilCatatan = true
+                    tampilCatatan = true,
+                    onFokus = if (kelompok.isNotifAktif && status[keg.id] in setOf(StatusKegiatan.MENUNGGU, StatusKegiatan.BERLANGSUNG)) {
+                        { fokus(keg.id) }
+                    } else null
                 )
             }
             if (lainHari.isNotEmpty() && saring == Saring.SEMUA) {

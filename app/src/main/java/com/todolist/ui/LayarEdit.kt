@@ -326,6 +326,11 @@ fun LayarEdit(kembali: () -> Unit, vm: EditViewModel = viewModel()) {
                 }
             }
             item {
+                KolomTambahCepat(
+                    daftar = emptyList(), tampilTujuan = false,
+                    onTambah = { _, hasil -> vm.simpanKegiatan(hasil.keKegiatan(vm.idKegiatanBaru())); vm.galat = null },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
                 OutlinedButton(
                     onClick = { lembar = ItemKegiatan(id = vm.idKegiatanBaru(), teks = "") },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)

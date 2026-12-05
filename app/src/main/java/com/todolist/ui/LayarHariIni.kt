@@ -59,6 +59,7 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, padding: Paddi
         modifier = Modifier.fillMaxSize()
     ) {
         item { KepalaHariIni(sekarang, selesai, lini.size) }
+        item { KolomTambahCepat(semua, vm::tambahCepat, Modifier.padding(bottom = 8.dp)) }
         if (berikutnya != null) {
             item {
                 KartuBerikutnya(

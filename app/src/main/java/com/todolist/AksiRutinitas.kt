@@ -161,6 +161,44 @@ object AksiRutinitas {
         return ditunda
     }
 
+    /**
+     * Tambah cepat: menambahkan satu kegiatan ke kelompok [idKelompok], atau ke rutinitas baru
+     * "Kegiatan harian" (tanpa batas, langsung aktif) bila null. Kegiatan yang jamnya hari ini
+     * sudah lewat baru berlaku besok. Mengembalikan kelompok tujuan dan apakah kegiatan ditunda.
+     */
+    suspend fun tambahKegiatan(context: Context, idKelompok: Int?, hasil: HasilUrai): Pair<KelompokTugas, Boolean>? {
+        val sekarang = Calendar.getInstance()
+        if (idKelompok == null) {
+            val semua = repo(context).semua()
+            val baru = KelompokTugas(
+                id = idBaru(semua), judul = "Kegiatan harian",
+                daftarKegiatan = mutableListOf(hasil.keKegiatan(1)),
+                indeksWarna = semua.size.mod(JUMLAH_WARNA)
+            )
+            val ditunda = simpanKelompok(context, baru)
+            return baru to ditunda.isNotEmpty()
+        }
+        var ditunda = false
+        val kelompok = repo(context).ubah(idKelompok) { k ->
+            val keg = hasil.keKegiatan((k.daftarKegiatan.maxOfOrNull { it.id } ?: 0) + 1)
+            if (k.isNotifAktif) {
+                val batas = DataTugas.hitungBatasWaktu(keg, sekarang)
+                if (batas != null && sekarang.after(batas) && keg.berlakuPada(sekarang.get(Calendar.DAY_OF_WEEK))) {
+                    keg.berlakuMulai = sekarang.timeInMillis
+                    ditunda = true
+                }
+            }
+            k.daftarKegiatan.add(keg)
+            if (!k.urutanManual) {
+                val terurut = DataTugas.urutkanMenurutJam(k.daftarKegiatan)
+                k.daftarKegiatan.clear()
+                k.daftarKegiatan.addAll(terurut)
+            }
+        } ?: return null
+        selaraskan(context, kelompok)
+        return kelompok to ditunda
+    }
+
     suspend fun hapus(context: Context, id: Int) {
         val kelompok = repo(context).satu(id) ?: return
         Penjadwal.batalkanAlarmKelompok(context, kelompok)

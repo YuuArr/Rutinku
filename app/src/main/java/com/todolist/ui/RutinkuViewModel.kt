@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.todolist.AksiRutinitas
 import com.todolist.Cadangan
 import com.todolist.DataCadangan
+import com.todolist.HasilUrai
 import com.todolist.ItemKegiatan
 import com.todolist.KelompokTugas
 import com.todolist.RepoRiwayat
@@ -77,6 +78,15 @@ class RutinkuViewModel(app: Application) : AndroidViewModel(app) {
 
     fun tandai(idKelompok: Int, idKegiatan: Int, selesai: Boolean) = viewModelScope.launch {
         AksiRutinitas.tandaiKegiatan(konteks, idKelompok, idKegiatan, selesai)
+    }
+
+    /** Tambah cepat dari kalimat; [idKelompok] null = buat rutinitas "Kegiatan harian". */
+    fun tambahCepat(idKelompok: Int?, hasil: HasilUrai) = viewModelScope.launch {
+        val (kelompok, ditunda) = AksiRutinitas.tambahKegiatan(konteks, idKelompok, hasil) ?: return@launch
+        kabari(
+            "\"${hasil.nama}\" ditambahkan ke ${kelompok.judul}" +
+                if (ditunda) " (mulai besok, jamnya sudah lewat)" else ""
+        )
     }
 
     fun aturAktif(id: Int, aktif: Boolean) = viewModelScope.launch {

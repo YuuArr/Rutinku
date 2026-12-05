@@ -7,7 +7,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import java.util.Calendar
-import java.util.concurrent.Executors
 
 /** Hasil satu kegiatan pada satu tanggal. Dicatat saat reset harian, sebelum status dihapus. */
 @Entity(tableName = "riwayat_kegiatan", primaryKeys = ["tanggal", "idKelompok", "idKegiatan"])
@@ -29,7 +28,7 @@ data class HariKelompok(val tanggal: String, val idKelompok: Int, val tuntas: Bo
 @Dao
 interface RiwayatDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    fun simpanSemua(daftar: List<RiwayatKegiatan>)
+    suspend fun simpanSemua(daftar: List<RiwayatKegiatan>)
 
     @Query(
         "SELECT tanggal, SUM(selesai) AS selesai, COUNT(*) AS total FROM riwayat_kegiatan " +
@@ -51,31 +50,16 @@ interface RiwayatDao {
     suspend fun hariPerKelompok(): List<HariKelompok>
 
     @Query("SELECT * FROM riwayat_kegiatan ORDER BY tanggal")
-    fun semua(): List<RiwayatKegiatan>
+    suspend fun semua(): List<RiwayatKegiatan>
 
     @Query("DELETE FROM riwayat_kegiatan")
-    fun hapusSemua()
+    suspend fun hapusSemua()
+
+    @Query("SELECT * FROM riwayat_kegiatan WHERE tanggal >= :dari ORDER BY tanggal")
+    suspend fun sejak(dari: String): List<RiwayatKegiatan>
 }
 
 object RepoRiwayat {
-    // Satu thread latar untuk penulisan agar urutan tulis terjaga & tidak di main thread
-    private val penulis = Executors.newSingleThreadExecutor()
-
-    fun simpanLatar(context: Context, daftar: List<RiwayatKegiatan>, setelahSelesai: () -> Unit = {}) {
-        if (daftar.isEmpty()) {
-            setelahSelesai()
-            return
-        }
-        val appContext = context.applicationContext
-        penulis.execute {
-            try {
-                DatabaseRutinku.ambil(appContext).riwayatDao().simpanSemua(daftar)
-            } finally {
-                setelahSelesai()
-            }
-        }
-    }
-
     /**
      * Streak = jumlah hari tercatat berturut-turut (terbaru dulu) yang semua kegiatannya selesai,
      * ditambah 1 bila hari ini sudah tuntas. Hari ini yang belum tuntas tidak memutus streak.

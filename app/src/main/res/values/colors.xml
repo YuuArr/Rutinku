@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="latar_aplikasi">#F8F9FA</color>
-    <color name="latar_kartu">#FFFFFF</color>
-    <color name="teks_utama">#1A1A1A</color>
-    <color name="teks_sekunder">#666666</color>
-    <color name="garis_tepi">#E0E0E0</color>
+    <!-- Latar jendela sebelum Compose tampil (samakan dengan surface tema teal) -->
+    <color name="latar_aplikasi">#F4FBF8</color>
 </resources>

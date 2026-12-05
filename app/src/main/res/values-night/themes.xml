@@ -1,13 +1,5 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Base.Theme.ToDoList" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="android:fontFamily">sans-serif</item>
-        <item name="fontFamily">sans-serif</item>
-        <item name="android:statusBarColor">@color/latar_aplikasi</item>
-        <item name="android:navigationBarColor">@color/latar_aplikasi</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:enforceNavigationBarContrast">false</item>
+<resources>
+    <style name="Theme.ToDoList" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/latar_aplikasi</item>
     </style>
-
-    <style name="Theme.ToDoList" parent="Base.Theme.ToDoList" />
 </resources>

@@ -57,13 +57,13 @@ class RepoRutinitas private constructor(context: Context) {
 
     /**
      * Baca-ubah-tulis seluruh daftar (mis. reset harian). [aksi] mengembalikan ID kelompok yang berubah;
-     * hanya kelompok itu yang ditulis ulang.
+     * hanya kelompok itu yang ditulis ulang. Mengembalikan daftar setelah diubah dan ID yang berubah.
      */
-    suspend fun ubahSemua(aksi: (List<KelompokTugas>) -> Set<Int>): List<KelompokTugas> = tulis {
+    suspend fun ubahSemua(aksi: (List<KelompokTugas>) -> Set<Int>): Pair<List<KelompokTugas>, Set<Int>> = tulis {
         val daftar = dao.semua().map { it.keDomain() }
         val berubah = aksi(daftar)
         daftar.forEachIndexed { i, k -> if (k.id in berubah) simpanTanpaKunci(k, i) }
-        daftar
+        daftar to berubah
     }
 
     suspend fun hapus(id: Int) = tulis { dao.hapusKelompok(id) }

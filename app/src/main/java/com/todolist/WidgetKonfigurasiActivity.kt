@@ -2,182 +2,127 @@ package com.todolist
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
-import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
-import android.widget.LinearLayout
-import android.widget.Switch
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import com.google.android.material.card.MaterialCardView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import com.todolist.data.RepoRutinitas
+import com.todolist.ui.TitikWarna
+import com.todolist.ui.tema.TemaRutinku
+import com.todolist.ui.tema.warnaAksen
+import kotlinx.coroutines.launch
 
-class WidgetKonfigurasiActivity : AppCompatActivity() {
-
+/** Pemilih kelompok saat widget dipasang / dikonfigurasi ulang. */
+class WidgetKonfigurasiActivity : ComponentActivity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setResult(Activity.RESULT_CANCELED)
-        setContentView(R.layout.activity_widget_konfigurasi)
-
-        DataTugas.terapkanWarnaSistemBar(this)
-
-        appWidgetId = intent?.extras?.getInt(
-            AppWidgetManager.EXTRA_APPWIDGET_ID,
-            AppWidgetManager.INVALID_APPWIDGET_ID
-        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-
+        appWidgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            ?: AppWidgetManager.INVALID_APPWIDGET_ID
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish()
             return
         }
+        val prefs = WidgetPrefs.prefs(this)
+        val aliran = RepoRutinitas.ambil(this).alirSemua()
 
-        DataTugas.muatData(this)
-        val prefs = getSharedPreferences("WidgetPrefs", Context.MODE_PRIVATE)
-        val wadah = findViewById<LinearLayout>(R.id.wadahPilihanWidget)
-        val modeGelap = DataTugas.isModeGelap(this)
-
-        val padH = (20 * resources.displayMetrics.density).toInt()
-        val padV = (16 * resources.displayMetrics.density).toInt()
-        val marginBawah = (12 * resources.displayMetrics.density).toInt()
-
-        // 1. Opsi Filter: Sembunyikan Tugas yang Sudah Selesai
-        val kartuFilter = MaterialCardView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = marginBawah }
-            radius = 22 * resources.displayMetrics.density
-            cardElevation = 0f
-            setCardBackgroundColor(ContextCompat.getColor(this@WidgetKonfigurasiActivity, R.color.latar_kartu))
-            strokeColor = ContextCompat.getColor(this@WidgetKonfigurasiActivity, R.color.garis_tepi)
-            strokeWidth = (1.5f * resources.displayMetrics.density).toInt()
-        }
-
-        val barisFilter = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(padH, padV, padH, padV)
-            gravity = android.view.Gravity.CENTER_VERTICAL
-        }
-
-        val tvFilter = TextView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            text = "Sembunyikan Tugas Selesai"
-            textSize = 14f
-            setTextColor(ContextCompat.getColor(this@WidgetKonfigurasiActivity, R.color.teks_utama))
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        }
-
-        val switchFilter = Switch(this).apply {
-            isChecked = prefs.getBoolean("WIDGET_HIDE_DONE_$appWidgetId", false)
-            setOnCheckedChangeListener { _, isChecked ->
-                prefs.edit().putBoolean("WIDGET_HIDE_DONE_$appWidgetId", isChecked).apply()
-                WidgetTugasProvider.perbaruiSatuWidget(
-                    this@WidgetKonfigurasiActivity,
-                    AppWidgetManager.getInstance(this@WidgetKonfigurasiActivity),
-                    appWidgetId
-                )
+        setContent {
+            val tema by Setelan.tema(this).collectAsStateWithLifecycle()
+            val daftar by aliran.collectAsStateWithLifecycle(initialValue = emptyList())
+            var sembunyiSelesai by remember {
+                mutableStateOf(prefs.getBoolean(WidgetPrefs.kunciSembunyiSelesai(appWidgetId), false))
             }
-        }
-
-        barisFilter.addView(tvFilter)
-        barisFilter.addView(switchFilter)
-        kartuFilter.addView(barisFilter)
-        wadah.addView(kartuFilter)
-
-        // 2. Pilihan Pintar: Otomatis Sesuai Hari Ini (Bisa geser ‹ › jika > 1 kelompok)
-        val kartuAuto = MaterialCardView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = (20 * resources.displayMetrics.density).toInt() }
-            radius = 22 * resources.displayMetrics.density
-            cardElevation = 0f
-            if (modeGelap) {
-                setCardBackgroundColor(Color.parseColor("#10232A"))
-                strokeColor = Color.parseColor("#00E5FF")
-                strokeWidth = (2 * resources.displayMetrics.density).toInt()
-            } else {
-                setCardBackgroundColor(Color.parseColor("#1976D2"))
-            }
-        }
-
-        val tvAuto = TextView(this).apply {
-            text = "✨ Otomatis Sesuai Hari Ini\n(Tampilkan jadwal hari ini & bisa digeser ‹ ›)"
-            textSize = 14f
-            setTextColor(if (modeGelap) Color.parseColor("#00E5FF") else Color.WHITE)
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(padH, padV, padH, padV)
-        }
-
-        kartuAuto.addView(tvAuto)
-        kartuAuto.setOnClickListener {
-            prefs.edit()
-                .putBoolean("WIDGET_AUTO_$appWidgetId", true)
-                .putInt("WIDGET_INDEX_$appWidgetId", 0)
-                .apply()
-            selesaikanKonfigurasi()
-        }
-        wadah.addView(kartuAuto)
-
-        // 3. Label & Daftar Kelompok Manual
-        val tvLabelManual = TextView(this).apply {
-            text = "Atau Kunci Pada Satu Kelompok:"
-            textSize = 13f
-            setTextColor(ContextCompat.getColor(this@WidgetKonfigurasiActivity, R.color.teks_sekunder))
-            setPadding(4, 0, 0, marginBawah)
-        }
-        wadah.addView(tvLabelManual)
-
-        for (kelompok in DataTugas.daftarKelompok) {
-            val kartu = MaterialCardView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = marginBawah }
-                radius = 22 * resources.displayMetrics.density
-                cardElevation = 0f
-                setCardBackgroundColor(DataTugas.ambilWarnaKartu(this@WidgetKonfigurasiActivity, kelompok))
-                if (modeGelap) {
-                    strokeWidth = (2 * resources.displayMetrics.density).toInt()
-                    strokeColor = DataTugas.ambilWarnaNeon(kelompok)
+            TemaRutinku(tema) {
+                Scaffold(topBar = { TopAppBar(title = { Text("Atur widget") }) }) { padding ->
+                    LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding()), modifier = Modifier.fillMaxSize()) {
+                        item {
+                            ListItem(
+                                headlineContent = { Text("Sembunyikan kegiatan selesai") },
+                                trailingContent = {
+                                    Switch(checked = sembunyiSelesai, onCheckedChange = {
+                                        sembunyiSelesai = it
+                                        prefs.edit().putBoolean(WidgetPrefs.kunciSembunyiSelesai(appWidgetId), it).apply()
+                                    })
+                                }
+                            )
+                            HorizontalDivider()
+                            ListItem(
+                                headlineContent = { Text("Otomatis sesuai hari ini") },
+                                supportingContent = { Text("Tampilkan rutinitas hari ini; geser dengan tombol panah") },
+                                leadingContent = { Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) },
+                                modifier = Modifier.clickable {
+                                    prefs.edit()
+                                        .putBoolean(WidgetPrefs.kunciOtomatis(appWidgetId), true)
+                                        .putInt(WidgetPrefs.kunciIndeks(appWidgetId), 0)
+                                        .apply()
+                                    selesai()
+                                }
+                            )
+                            Text(
+                                "Atau tampilkan satu rutinitas:", style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                            )
+                        }
+                        items(daftar, key = { it.id }) { k ->
+                            ListItem(
+                                headlineContent = { Text(k.judul) },
+                                supportingContent = { Text("${DataTugas.teksJadwalKelompok(k)} · ${k.daftarKegiatan.size} kegiatan") },
+                                leadingContent = { TitikWarna(warnaAksen(k.indeksWarna), 14) },
+                                modifier = Modifier.clickable {
+                                    prefs.edit()
+                                        .putBoolean(WidgetPrefs.kunciOtomatis(appWidgetId), false)
+                                        .putInt(WidgetPrefs.kunciKelompok(appWidgetId), k.id)
+                                        .apply()
+                                    selesai()
+                                }
+                            )
+                        }
+                    }
                 }
             }
-
-            val gelap = DataTugas.isWarnaGelap(this, kelompok)
-            val warnaTeks = if (gelap) Color.WHITE else Color.parseColor("#1A1A1A")
-
-            val tvJudul = TextView(this).apply {
-                text = "${kelompok.judul}  (${kelompok.daftarKegiatan.size} kegiatan)"
-                textSize = 15f
-                setTextColor(warnaTeks)
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setPadding(padH, padV, padH, padV)
-            }
-
-            kartu.addView(tvJudul)
-            kartu.setOnClickListener {
-                prefs.edit()
-                    .putBoolean("WIDGET_AUTO_$appWidgetId", false)
-                    .putInt("WIDGET_KELOMPOK_$appWidgetId", kelompok.id)
-                    .apply()
-                selesaikanKonfigurasi()
-            }
-
-            wadah.addView(kartu)
         }
     }
 
-    private fun selesaikanKonfigurasi() {
-        val appWidgetManager = AppWidgetManager.getInstance(this)
-        WidgetTugasProvider.perbaruiSatuWidget(this, appWidgetManager, appWidgetId)
-
-        val resultValue = Intent().apply {
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+    private fun selesai() {
+        lifecycleScope.launch {
+            try {
+                val glanceId = GlanceAppWidgetManager(this@WidgetKonfigurasiActivity).getGlanceIdBy(appWidgetId)
+                WidgetRutinku().update(this@WidgetKonfigurasiActivity, glanceId)
+            } catch (_: IllegalArgumentException) { }
+            setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+            finish()
         }
-        setResult(Activity.RESULT_OK, resultValue)
-        finish()
     }
 }

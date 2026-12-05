@@ -21,3 +21,6 @@
 # TypeToken butuh info generik (Signature) saat runtime.
 -keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
 -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
+
+# --- Glance: ActionCallback dibuat lewat refleksi dari nama kelasnya ---
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }

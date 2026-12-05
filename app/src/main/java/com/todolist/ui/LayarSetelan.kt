@@ -1,0 +1,218 @@
+package com.todolist.ui
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.todolist.DataTugas
+import com.todolist.Notifikasi
+import com.todolist.Penjadwal
+import com.todolist.Setelan
+import java.util.Calendar
+
+@Composable
+fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
+    val context = LocalContext.current
+    val tema by Setelan.tema(context).collectAsStateWithLifecycle()
+    val cadangan by vm.cadanganMenunggu.collectAsStateWithLifecycle()
+    var ringkasanPagi by remember { mutableStateOf(Setelan.ringkasanPagi(context)) }
+    var ringkasanMalam by remember { mutableStateOf(Setelan.ringkasanMalam(context)) }
+    // Dibaca ulang setiap layar kembali tampil (izin bisa diubah dari Pengaturan sistem)
+    var cekUlang by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        cekUlang++
+        onPauseOrDispose { }
+    }
+    val bolehNotif = remember(cekUlang) { Notifikasi.boleh(context) }
+    val alarmPresisi = remember(cekUlang) { Penjadwal.bisaAlarmPresisi(context) }
+
+    val mintaIzinNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cekUlang++ }
+    val peluncurEkspor = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) vm.ekspor(uri)
+    }
+    val peluncurImpor = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.bacaCadangan(uri)
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item { JudulSetelan("Tampilan") }
+        item {
+            Column {
+                listOf(Setelan.TEMA_IKUT_SISTEM, Setelan.TEMA_TERANG, Setelan.TEMA_GELAP).forEach { mode ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .selectable(selected = tema.mode == mode, role = Role.RadioButton) { Setelan.aturTema(context, mode) }
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = tema.mode == mode, onClick = null)
+                        Text(Setelan.namaTema(mode), modifier = Modifier.padding(start = 16.dp))
+                    }
+                }
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            item {
+                BarisSakelar(
+                    "Warna dari wallpaper", "Matikan untuk memakai warna teal Rutinku",
+                    tema.warnaDinamis
+                ) { Setelan.aturWarnaDinamis(context, it) }
+            }
+        }
+
+        item { JudulSetelan("Ringkasan harian") }
+        item {
+            BarisSakelar(
+                "Ringkasan pagi", "Pukul %02d:00 â€” rencana kegiatan hari ini".format(Penjadwal.JAM_RINGKASAN_PAGI), ringkasanPagi
+            ) { ringkasanPagi = it; Setelan.aturRingkasan(context, true, it) }
+        }
+        item {
+            BarisSakelar(
+                "Ringkasan malam", "Pukul %02d:00 â€” hasil hari ini".format(Penjadwal.JAM_RINGKASAN_MALAM), ringkasanMalam
+            ) { ringkasanMalam = it; Setelan.aturRingkasan(context, false, it) }
+        }
+
+        item { JudulSetelan("Izin") }
+        item {
+            ListItem(
+                headlineContent = { Text("Notifikasi") },
+                supportingContent = { Text(if (bolehNotif) "Diizinkan" else "Belum diizinkan â€” pengingat tidak akan muncul") },
+                leadingContent = { Icon(Icons.Outlined.Notifications, null) },
+                trailingContent = {
+                    if (!bolehNotif) TextButton(onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            mintaIzinNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            )
+                        }
+                    }) { Text("Izinkan") }
+                }
+            )
+        }
+        item {
+            ListItem(
+                headlineContent = { Text("Alarm tepat waktu") },
+                supportingContent = {
+                    Text(if (alarmPresisi) "Diizinkan" else "Belum diizinkan â€” pengingat bisa terlambat beberapa menit")
+                },
+                leadingContent = { Icon(Icons.Outlined.Alarm, null) },
+                trailingContent = {
+                    if (!alarmPresisi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) TextButton(onClick = {
+                        try {
+                            context.startActivity(
+                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+                            )
+                        } catch (_: Exception) { }
+                    }) { Text("Buka") }
+                }
+            )
+        }
+
+        item { JudulSetelan("Data") }
+        item {
+            ListItem(
+                headlineContent = { Text("Cadangkan data") },
+                supportingContent = { Text("Simpan rutinitas & riwayat ke file JSON") },
+                leadingContent = { Icon(Icons.Outlined.Backup, null) },
+                modifier = Modifier.clickable {
+                    peluncurEkspor.launch("rutinku-${DataTugas.kunciTanggal(Calendar.getInstance())}.json")
+                }
+            )
+        }
+        item {
+            ListItem(
+                headlineContent = { Text("Pulihkan dari cadangan") },
+                supportingContent = { Text("Ganti semua data dengan isi file cadangan") },
+                leadingContent = { Icon(Icons.Outlined.Restore, null) },
+                modifier = Modifier.clickable { peluncurImpor.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            )
+        }
+        item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+        item {
+            Text(
+                "Rutinku Â· data tersimpan hanya di perangkat ini",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+    }
+
+    cadangan?.let { data ->
+        AlertDialog(
+            onDismissRequest = vm::batalCadangan,
+            title = { Text("Pulihkan cadangan?") },
+            text = {
+                Text(
+                    "Cadangan ${data.tanggal.ifEmpty { "(tanpa tanggal)" }} berisi ${data.kelompok.size} rutinitas " +
+                        "dan ${data.riwayat.size} catatan riwayat.\n\nSemua data saat ini akan DIGANTI dan tidak bisa dikembalikan."
+                )
+            },
+            confirmButton = { TextButton(onClick = { vm.terapkanCadangan() }) { Text("Ganti data") } },
+            dismissButton = { TextButton(onClick = vm::batalCadangan) { Text("Batal") } }
+        )
+    }
+}
+
+@Composable
+private fun JudulSetelan(teks: String) {
+    Text(
+        teks, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp)
+    )
+}
+
+@Composable
+private fun BarisSakelar(judul: String, keterangan: String, nilai: Boolean, onUbah: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(judul) },
+        supportingContent = { Text(keterangan) },
+        trailingContent = { Switch(checked = nilai, onCheckedChange = onUbah) },
+        modifier = Modifier.clickable { onUbah(!nilai) }
+    )
+}
+
+private fun jamPenuh(jam: Int) = jam.toString().padStart(2, '0') + ":00"

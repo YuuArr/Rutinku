@@ -1,0 +1,169 @@
+package com.todolist.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.todolist.AksiRutinitas
+import com.todolist.Cadangan
+import com.todolist.DataCadangan
+import com.todolist.ItemKegiatan
+import com.todolist.KelompokTugas
+import com.todolist.RepoRiwayat
+import com.todolist.data.RepoRutinitas
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.util.Calendar
+
+/** State & aksi bersama untuk layar Hari ini, Rutinitas, Detail, dan Setelan. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class RutinkuViewModel(app: Application) : AndroidViewModel(app) {
+    private val konteks get() = getApplication<Application>()
+    private val repo = RepoRutinitas.ambil(app)
+
+    /** null = masih memuat. */
+    val daftar: StateFlow<List<KelompokTugas>?> =
+        repo.alirSemua().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Waktu sekarang, diperbarui tiap 30 detik agar status "berlangsung/terlewat" ikut berubah. */
+    val sekarang: StateFlow<Calendar> = flow {
+        while (true) {
+            emit(Calendar.getInstance())
+            delay(30_000)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Calendar.getInstance())
+
+    /** idKelompok -> streak hari berturut-turut. */
+    val streak: StateFlow<Map<Int, Int>> = daftar.filterNotNull()
+        .mapLatest { RepoRiwayat.petaStreak(konteks, it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private val _pesan = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val pesan: SharedFlow<String> = _pesan.asSharedFlow()
+
+    /** Kegiatan yang ditunda ke besok setelah aksi terakhir (ditampilkan sebagai dialog). */
+    private val _ditunda = MutableStateFlow<List<ItemKegiatan>>(emptyList())
+    val ditunda: StateFlow<List<ItemKegiatan>> = _ditunda.asStateFlow()
+
+    /** Cadangan yang sudah dibaca dan menunggu konfirmasi pengguna. */
+    private val _cadanganMenunggu = MutableStateFlow<DataCadangan?>(null)
+    val cadanganMenunggu: StateFlow<DataCadangan?> = _cadanganMenunggu.asStateFlow()
+
+    private fun kabari(teks: String) {
+        _pesan.tryEmit(teks)
+    }
+
+    fun tutupDialogDitunda() {
+        _ditunda.value = emptyList()
+    }
+
+    fun pemeliharaan() = viewModelScope.launch { AksiRutinitas.pemeliharaan(konteks) }
+
+    fun tandai(idKelompok: Int, idKegiatan: Int, selesai: Boolean) = viewModelScope.launch {
+        AksiRutinitas.tandaiKegiatan(konteks, idKelompok, idKegiatan, selesai)
+    }
+
+    fun aturAktif(id: Int, aktif: Boolean) = viewModelScope.launch {
+        val ditunda = AksiRutinitas.aturAktif(konteks, id, aktif)
+        if (ditunda.isNotEmpty()) _ditunda.value = ditunda
+        else kabari(if (aktif) "Rutinitas diaktifkan" else "Rutinitas dimatikan")
+    }
+
+    fun aturTampilNotif(id: Int, tampil: Boolean) = viewModelScope.launch {
+        AksiRutinitas.aturTampilNotif(konteks, id, tampil)
+        kabari(if (tampil) "Ditampilkan di panel notifikasi" else "Disembunyikan dari panel notifikasi")
+    }
+
+    fun reset(id: Int) = viewModelScope.launch {
+        val ditunda = AksiRutinitas.resetKelompok(konteks, id)
+        if (ditunda.isNotEmpty()) _ditunda.value = ditunda else kabari("Progres hari ini diulang")
+    }
+
+    fun hapus(id: Int) = viewModelScope.launch {
+        AksiRutinitas.hapus(konteks, id)
+        kabari("Rutinitas dihapus")
+    }
+
+    fun duplikat(id: Int) = viewModelScope.launch {
+        if (AksiRutinitas.duplikat(konteks, id) != null) kabari("Disalin (nonaktif). Nyalakan bila siap.")
+    }
+
+    /** Menggeser kartu satu posisi ke atas (-1) atau ke bawah (+1). */
+    fun pindah(id: Int, arah: Int) = viewModelScope.launch {
+        val ids = repo.semua().map { it.id }.toMutableList()
+        val i = ids.indexOf(id)
+        val j = i + arah
+        if (i < 0 || j !in ids.indices) return@launch
+        ids[i] = ids[j].also { ids[j] = ids[i] }
+        AksiRutinitas.urutkanUlang(konteks, ids)
+    }
+
+    fun ekspor(uri: Uri) = viewModelScope.launch {
+        val hasil = withContext(Dispatchers.IO) {
+            runCatching {
+                val data = AksiRutinitas.buatCadangan(konteks)
+                konteks.contentResolver.openOutputStream(uri, "wt")?.use {
+                    it.write(Cadangan.keJson(data).toByteArray(Charsets.UTF_8))
+                } ?: error("File tidak bisa dibuka")
+                data
+            }
+        }
+        hasil.onSuccess { kabari("Cadangan tersimpan: ${it.kelompok.size} rutinitas, ${it.riwayat.size} catatan riwayat") }
+            .onFailure { kabari("Gagal menyimpan cadangan") }
+    }
+
+    fun bacaCadangan(uri: Uri) = viewModelScope.launch {
+        val data = withContext(Dispatchers.IO) {
+            runCatching {
+                konteks.contentResolver.openInputStream(uri)?.use { masukan ->
+                    // Batasi ukuran agar file salah pilih yang besar tidak menghabiskan memori
+                    val byte = masukan.bacaMaksimal(BATAS_UKURAN_CADANGAN + 1)
+                    if (byte.size > BATAS_UKURAN_CADANGAN) null else Cadangan.dariJson(String(byte, Charsets.UTF_8))
+                }
+            }.getOrNull()
+        }
+        if (data == null) kabari("File ini bukan cadangan Rutinku yang valid") else _cadanganMenunggu.value = data
+    }
+
+    fun batalCadangan() {
+        _cadanganMenunggu.value = null
+    }
+
+    fun terapkanCadangan() = viewModelScope.launch {
+        val data = _cadanganMenunggu.value ?: return@launch
+        _cadanganMenunggu.value = null
+        AksiRutinitas.terapkanCadangan(konteks, data)
+        kabari("Data dipulihkan")
+    }
+
+    private fun InputStream.bacaMaksimal(batas: Int): ByteArray {
+        val keluaran = ByteArrayOutputStream()
+        val penampung = ByteArray(8192)
+        while (keluaran.size() < batas) {
+            val n = read(penampung, 0, minOf(penampung.size, batas - keluaran.size()))
+            if (n < 0) break
+            keluaran.write(penampung, 0, n)
+        }
+        return keluaran.toByteArray()
+    }
+
+    private companion object {
+        const val BATAS_UKURAN_CADANGAN = 5 * 1024 * 1024
+    }
+}

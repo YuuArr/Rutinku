@@ -23,7 +23,7 @@ class DatabaseRutinkuTest {
     )
 
     @Test
-    fun migrasi1ke2_riwayatTetapAda() {
+    fun migrasi1ke2_riwayatTetapAda() = runBlocking {
         helper.createDatabase(NAMA_DB, 1).apply {
             execSQL(
                 "INSERT INTO riwayat_kegiatan (tanggal, idKelompok, judulKelompok, idKegiatan, namaKegiatan, selesai) " +

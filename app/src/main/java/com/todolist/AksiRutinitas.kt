@@ -1,0 +1,215 @@
+package com.todolist
+
+import android.content.Context
+import com.todolist.data.RepoRutinitas
+import java.util.Calendar
+
+/**
+ * Aksi tingkat aplikasi: mengubah data lewat [RepoRutinitas] lalu menyelaraskan efek sampingnya
+ * (alarm, notifikasi, riwayat). Dipakai oleh layar, receiver, ubin, dan widget agar perilakunya sama.
+ */
+object AksiRutinitas {
+    private const val PREFS = "TugasPrefs"
+    private const val KUNCI_TANGGAL_RESET = "TANGGAL_RESET_TERAKHIR"
+
+    private fun repo(context: Context) = RepoRutinitas.ambil(context)
+
+    /** Menyamakan alarm & notifikasi satu kelompok dengan statusnya. */
+    fun selaraskan(context: Context, kelompok: KelompokTugas) {
+        Penjadwal.batalkanAlarmKelompok(context, kelompok)
+        if (kelompok.isNotifAktif) Penjadwal.aturAlarmKelompok(context, kelompok)
+        Notifikasi.tampilkanKelompok(context, kelompok)
+    }
+
+    /** Kelompok yang masa aktifnya habis dinonaktifkan; kegiatan yang jamnya lewat ditandai terlewat. */
+    suspend fun segarkanStatus(context: Context): List<KelompokTugas> {
+        val (daftar, berubah) = repo(context).ubahSemua {
+            DataTugas.terapkanMasaAktifDanTerlewat(it, Calendar.getInstance())
+        }
+        daftar.filter { it.id in berubah }.forEach { Notifikasi.tampilkanKelompok(context, it) }
+        return daftar
+    }
+
+    /**
+     * Reset harian, maksimal sekali per tanggal. Dipanggil dari alarm tengah malam, saat HP menyala
+     * ulang, dan saat aplikasi dibuka: restart HP tidak menghapus progres, tetapi reset yang
+     * terlewat (HP mati saat 00:00) tetap dijalankan. Hasil hari terakhir dicatat ke riwayat dulu.
+     */
+    suspend fun jalankanResetHarianBilaPerlu(context: Context, dariAlarmTengahMalam: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val sekarang = Calendar.getInstance()
+        val tanggalHariIni = DataTugas.kunciTanggal(sekarang)
+        val tanggalTerakhir = prefs.getString(KUNCI_TANGGAL_RESET, null)
+        if (tanggalTerakhir == tanggalHariIni) return
+        if (tanggalTerakhir == null && !dariAlarmTengahMalam) {
+            // Pertama kali setelah update: anggap hari ini sudah di-reset agar progres tidak hilang
+            prefs.edit().putString(KUNCI_TANGGAL_RESET, tanggalHariIni).apply()
+            return
+        }
+
+        // Catat hasil hari terakhir SEBELUM status di-reset (termasuk kelompok yang masa aktifnya baru habis)
+        if (tanggalTerakhir != null) {
+            val snapshot = DataTugas.buatSnapshotRiwayat(repo(context).semua(), tanggalTerakhir)
+            if (snapshot.isNotEmpty()) DatabaseRutinku.ambil(context).riwayatDao().simpanSemua(snapshot)
+        }
+
+        val (daftar, berubah) = repo(context).ubahSemua { semua ->
+            DataTugas.terapkanMasaAktifDanTerlewat(semua, sekarang) +
+                DataTugas.mulaiHariBaru(semua, sekarang.get(Calendar.DAY_OF_WEEK))
+        }
+        prefs.edit().putString(KUNCI_TANGGAL_RESET, tanggalHariIni).apply()
+        daftar.filter { it.id in berubah }.forEach { selaraskan(context, it) }
+    }
+
+    /** Menampilkan ulang notifikasi & memasang ulang alarm kelompok aktif (mis. setelah HP restart). */
+    suspend fun pulihkan(context: Context) {
+        for (kelompok in repo(context).semua().filter { it.isNotifAktif }) {
+            Notifikasi.tampilkanKelompok(context, kelompok)
+            Penjadwal.aturAlarmKelompok(context, kelompok)
+        }
+    }
+
+    /** Rutinitas harian saat aplikasi dibuka / receiver sistem berjalan. */
+    suspend fun pemeliharaan(context: Context) {
+        jalankanResetHarianBilaPerlu(context, dariAlarmTengahMalam = false)
+        segarkanStatus(context)
+        Penjadwal.jadwalkanPengecekanTengahMalam(context)
+        Penjadwal.jadwalkanRingkasanHarian(context)
+    }
+
+    /**
+     * Menandai kegiatan selesai (true) atau membatalkan tanda (false).
+     * Kegiatan yang sudah ditandai terlewat bisa tetap dicentang selesai dari dalam aplikasi.
+     */
+    suspend fun tandaiKegiatan(context: Context, idKelompok: Int, idKegiatan: Int, selesai: Boolean): KelompokTugas? {
+        val kelompok = repo(context).ubah(idKelompok) { k ->
+            val keg = k.daftarKegiatan.find { it.id == idKegiatan } ?: return@ubah
+            keg.selesai = selesai
+            if (selesai) keg.tidakSelesai = false
+            else keg.tidakSelesai = DataTugas.isTerlewat(keg, Calendar.getInstance())
+        } ?: return null
+        Notifikasi.batalkan(context, Notifikasi.idNotifPengingat(idKelompok, idKegiatan))
+        val keg = kelompok.daftarKegiatan.find { it.id == idKegiatan }
+        if (!selesai && keg != null && kelompok.isNotifAktif && !keg.tidakSelesai) {
+            Penjadwal.aturAlarmKegiatan(context, idKelompok, keg)
+        }
+        Notifikasi.tampilkanKelompok(context, kelompok)
+        return kelompok
+    }
+
+    /** Dari notifikasi: hanya kegiatan yang masih berjalan yang boleh ditandai selesai. */
+    suspend fun selesaikanDariNotifikasi(context: Context, idKelompok: Int, idKegiatan: Int) {
+        val kelompok = repo(context).ubah(idKelompok) { k ->
+            k.daftarKegiatan.find { it.id == idKegiatan }?.let { if (!it.tidakSelesai) it.selesai = true }
+        } ?: return
+        Notifikasi.batalkan(context, Notifikasi.idNotifPengingat(idKelompok, idKegiatan))
+        Notifikasi.tampilkanKelompok(context, kelompok)
+    }
+
+    /** Mengaktifkan/menonaktifkan kelompok. Mengembalikan kegiatan yang ditunda ke besok. */
+    suspend fun aturAktif(context: Context, id: Int, aktif: Boolean): List<ItemKegiatan> {
+        var ditunda = emptyList<ItemKegiatan>()
+        val kelompok = repo(context).ubah(id) { k ->
+            if (aktif) {
+                ditunda = DataTugas.aktifkan(k, Calendar.getInstance())
+            } else {
+                k.isNotifAktif = false
+                k.waktuKadaluarsa = null
+            }
+        } ?: return emptyList()
+        selaraskan(context, kelompok)
+        return ditunda
+    }
+
+    suspend fun aturTampilNotif(context: Context, id: Int, tampil: Boolean) {
+        val kelompok = repo(context).ubah(id) { it.tampilDiNotifikasi = tampil } ?: return
+        Notifikasi.tampilkanKelompok(context, kelompok)
+    }
+
+    /** Tombol reset di detail: kosongkan status, aktifkan, hitung ulang masa aktif. */
+    suspend fun resetKelompok(context: Context, id: Int): List<ItemKegiatan> {
+        var ditunda = emptyList<ItemKegiatan>()
+        val kelompok = repo(context).ubah(id) { ditunda = DataTugas.resetManual(it, Calendar.getInstance()) } ?: return emptyList()
+        selaraskan(context, kelompok)
+        return ditunda
+    }
+
+    /**
+     * Menyimpan kelompok baru / hasil edit. Status kegiatan yang tidak diubah (nama & jam sama)
+     * dipertahankan. Kelompok langsung aktif bila tanpa jadwal hari atau hari ini termasuk jadwalnya.
+     * Mengembalikan kegiatan yang ditunda ke besok karena jamnya sudah lewat.
+     */
+    suspend fun simpanKelompok(context: Context, kelompok: KelompokTugas): List<ItemKegiatan> {
+        val sekarang = Calendar.getInstance()
+        val lama = repo(context).satu(kelompok.id)
+        if (lama != null) {
+            DataTugas.salinStatusKegiatan(lama.daftarKegiatan, kelompok.daftarKegiatan)
+            // Alarm lama bisa memakai kegiatan yang sudah dihapus: batalkan dulu
+            Penjadwal.batalkanAlarmKelompok(context, lama)
+        }
+        if (!kelompok.urutanManual) {
+            val terurut = DataTugas.urutkanMenurutJam(kelompok.daftarKegiatan)
+            kelompok.daftarKegiatan.clear()
+            kelompok.daftarKegiatan.addAll(terurut)
+        }
+        if (kelompok.hariPengulangan.isNotEmpty()) kelompok.durasiHari = 0
+        kelompok.isNotifAktif = DataTugas.langsungAktif(kelompok, sekarang.get(Calendar.DAY_OF_WEEK))
+        kelompok.waktuKadaluarsa = DataTugas.hitungWaktuKadaluarsa(kelompok.durasiHari, sekarang)
+        val ditunda = if (kelompok.isNotifAktif) DataTugas.tundaKegiatanYangSudahLewat(kelompok, sekarang) else emptyList()
+        repo(context).simpan(kelompok)
+        selaraskan(context, kelompok)
+        return ditunda
+    }
+
+    suspend fun hapus(context: Context, id: Int) {
+        val kelompok = repo(context).satu(id) ?: return
+        Penjadwal.batalkanAlarmKelompok(context, kelompok)
+        Notifikasi.batalkan(context, id)
+        repo(context).hapus(id)
+    }
+
+    suspend fun duplikat(context: Context, id: Int): KelompokTugas? {
+        val semua = repo(context).semua()
+        val asal = semua.find { it.id == id } ?: return null
+        val salinan = DataTugas.duplikatKelompok(asal, idBaru(semua), (asal.indeksWarna + 1).mod(JUMLAH_WARNA))
+        repo(context).simpan(salinan)
+        return salinan
+    }
+
+    suspend fun urutkanUlang(context: Context, idTerurut: List<Int>) = repo(context).urutkanUlang(idTerurut)
+
+    /** Mengganti seluruh data dengan isi file cadangan (riwayat ikut diganti). */
+    suspend fun terapkanCadangan(context: Context, data: DataCadangan) {
+        val hariIni = DataTugas.kunciTanggal(Calendar.getInstance())
+        val kelompokBaru = data.kelompok.map { it.copy(daftarKegiatan = it.daftarKegiatan.toMutableList()) }
+        Cadangan.bersihkanStatusBila(kelompokBaru, data.tanggal, hariIni)
+        for (lama in repo(context).semua()) {
+            Penjadwal.batalkanAlarmKelompok(context, lama)
+            Notifikasi.batalkan(context, lama.id)
+        }
+        repo(context).gantiSemua(kelompokBaru)
+        val dao = DatabaseRutinku.ambil(context).riwayatDao()
+        dao.hapusSemua()
+        if (data.riwayat.isNotEmpty()) dao.simpanSemua(data.riwayat)
+        segarkanStatus(context).filter { it.isNotifAktif }.forEach { selaraskan(context, it) }
+    }
+
+    suspend fun buatCadangan(context: Context): DataCadangan = DataCadangan(
+        tanggal = DataTugas.kunciTanggal(Calendar.getInstance()),
+        kelompok = repo(context).semua(),
+        riwayat = DatabaseRutinku.ambil(context).riwayatDao().semua()
+    )
+
+    /** Jumlah warna aksen kartu (lihat palet di ui.tema). */
+    const val JUMLAH_WARNA = 8
+
+    /** ID kecil yang belum dipakai (ID dipakai juga sebagai ID notifikasi & bagian kode alarm). */
+    fun idBaru(daftar: List<KelompokTugas>): Int {
+        val terpakai = daftar.map { it.id }.toSet()
+        val kandidat = (daftar.filter { it.id in 1 until BATAS_ID }.maxOfOrNull { it.id } ?: 0) + 1
+        if (kandidat < BATAS_ID && kandidat !in terpakai) return kandidat
+        return (1 until BATAS_ID).first { it !in terpakai }
+    }
+
+    private const val BATAS_ID = 1_000_000
+}

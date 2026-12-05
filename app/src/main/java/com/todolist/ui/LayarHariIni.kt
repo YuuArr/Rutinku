@@ -1,0 +1,184 @@
+package com.todolist.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.todolist.DataTugas
+import com.todolist.DataTugas.StatusKegiatan
+import com.todolist.ui.tema.warnaAksen
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+@Composable
+fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, padding: PaddingValues) {
+    val daftar by vm.daftar.collectAsStateWithLifecycle()
+    val sekarang by vm.sekarang.collectAsStateWithLifecycle()
+    val semua = daftar
+    if (semua == null) {
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+    val lini = remember(semua, sekarang) { DataTugas.liniWaktuHariIni(semua, sekarang) }
+    val berikutnya = remember(lini, sekarang) { DataTugas.kegiatanBerikutnya(lini, sekarang) }
+    val selesai = lini.count { it.kegiatan.selesai }
+
+    LazyColumn(
+        contentPadding = PaddingValues(
+            top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 24.dp
+        ),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item { KepalaHariIni(sekarang, selesai, lini.size) }
+        if (berikutnya != null) {
+            item {
+                KartuBerikutnya(
+                    berikutnya, sekarang,
+                    onSelesai = { vm.tandai(berikutnya.kelompok.id, berikutnya.kegiatan.id, true) },
+                    onBuka = { bukaDetail(berikutnya.kelompok.id) }
+                )
+            }
+        }
+        if (lini.isEmpty()) {
+            item {
+                KeadaanKosong(
+                    if (semua.isEmpty()) "Belum ada rutinitas" else "Hari ini kosong",
+                    if (semua.isEmpty()) "Buat rutinitas pertama di tab Rutinitas."
+                    else "Tidak ada kegiatan terjadwal untuk hari ini."
+                )
+            }
+        } else {
+            item {
+                Text(
+                    "Lini waktu", style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp)
+                )
+            }
+            items(lini, key = { "${it.kelompok.id}-${it.kegiatan.id}" }) { item ->
+                BarisKegiatan(
+                    kegiatan = item.kegiatan,
+                    status = DataTugas.statusKegiatan(item.kegiatan, sekarang),
+                    onCentang = { vm.tandai(item.kelompok.id, item.kegiatan.id, it) },
+                    keterangan = item.kelompok.judul,
+                    warnaKeterangan = warnaAksen(item.kelompok.indeksWarna),
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KepalaHariIni(sekarang: Calendar, selesai: Int, total: Int) {
+    val formatTanggal = remember { SimpleDateFormat("EEEE, d MMMM", Locale.forLanguageTag("id-ID")) }
+    val jam = sekarang.get(Calendar.HOUR_OF_DAY)
+    val sapaan = when (jam) {
+        in 4..10 -> "Selamat pagi"
+        in 11..14 -> "Selamat siang"
+        in 15..17 -> "Selamat sore"
+        else -> "Selamat malam"
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(formatTanggal.format(sekarang.time), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(sapaan, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                when {
+                    total == 0 -> "Tidak ada kegiatan hari ini"
+                    selesai == total -> "Semua kegiatan beres"
+                    else -> "${total - selesai} kegiatan tersisa"
+                },
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        CincinProgres(selesai, total)
+    }
+}
+
+@Composable
+fun CincinProgres(selesai: Int, total: Int, ukuran: Int = 72) {
+    Box(contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            progress = { if (total == 0) 0f else selesai.toFloat() / total },
+            modifier = Modifier.size(ukuran.dp),
+            strokeWidth = 7.dp,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+        )
+        Text(
+            if (total == 0) "–" else "${selesai * 100 / total}%",
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun KartuBerikutnya(
+    item: DataTugas.KegiatanTerjadwal, sekarang: Calendar, onSelesai: () -> Unit, onBuka: () -> Unit
+) {
+    val status = DataTugas.statusKegiatan(item.kegiatan, sekarang)
+    Card(
+        onClick = onBuka,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                if (status == StatusKegiatan.BERLANGSUNG) "Sedang berlangsung" else "Berikutnya",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                item.kegiatan.nama, style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Text(
+                listOf(DataTugas.teksRentangJam(item.kegiatan), item.kelompok.judul).filter { it.isNotEmpty() }.joinToString("  ·  "),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f))
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = onSelesai) {
+                    Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Tandai selesai")
+                }
+            }
+        }
+    }
+}

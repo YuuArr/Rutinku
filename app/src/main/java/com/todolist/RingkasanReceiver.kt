@@ -8,19 +8,14 @@ import android.content.Intent
 class RingkasanReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pagi = intent.getBooleanExtra(EXTRA_PAGI, true)
-
-        // Pastikan reset hari baru sudah berjalan sebelum menghitung rencana pagi
-        // (mis. alarm 00:00 tertunda karena HP mati)
-        val riwayat = if (pagi) {
-            DataTugas.jalankanResetHarianBilaPerlu(context, dariAlarmTengahMalam = false)
-        } else emptyList()
-
-        DataTugas.tampilkanRingkasanHarian(context, pagi)
-        DataTugas.jadwalkanRingkasanHarian(context)
-
-        if (riwayat.isNotEmpty()) {
-            val hasilTertunda = goAsync()
-            RepoRiwayat.simpanLatar(context, riwayat) { hasilTertunda.finish() }
+        jalankanAsync {
+            // Pastikan reset hari baru sudah berjalan sebelum menghitung rencana pagi
+            // (mis. alarm 00:00 tertunda karena HP mati)
+            if (pagi) AksiRutinitas.jalankanResetHarianBilaPerlu(context, dariAlarmTengahMalam = false)
+            val daftar = AksiRutinitas.segarkanStatus(context)
+            val aktif = if (pagi) Setelan.ringkasanPagi(context) else Setelan.ringkasanMalam(context)
+            if (aktif) Notifikasi.tampilkanRingkasan(context, daftar, pagi)
+            Penjadwal.jadwalkanRingkasanHarian(context)
         }
     }
 

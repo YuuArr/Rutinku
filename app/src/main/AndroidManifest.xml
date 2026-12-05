@@ -24,32 +24,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".BuatKelompokActivity"
-            android:windowSoftInputMode="adjustResize" />
+
         <receiver android:name=".SinyalSelesaiReceiver" android:exported="false" />
         <receiver android:name=".PengingatReceiver" android:exported="false" />
         <receiver android:name=".RingkasanReceiver" android:exported="false" />
-        <!-- Receiver Widget Layar Utama -->
+        <!-- Receiver Widget Layar Utama (Glance) -->
         <receiver
             android:name=".WidgetTugasProvider"
             android:exported="true"
             android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.todolist.AKSI_CENTANG_WIDGET" />
-                <action android:name="com.todolist.AKSI_GESER_WIDGET" />
+
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/info_widget_tugas" />
         </receiver>
 
-        <!-- Service Daftar Kegiatan Widget -->
-        <service
-            android:name=".WidgetTugasService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
 
         <!-- Layar Pemilih Kelompok saat Widget Dipasang -->
         <activity
@@ -70,8 +62,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-        <activity android:name=".DetailKelompokActivity" android:exported="false" />
-        <activity android:name=".StatistikActivity" android:exported="false" />
+
 
         <!-- Ubin Pengaturan Cepat (Quick Settings) -->
         <service

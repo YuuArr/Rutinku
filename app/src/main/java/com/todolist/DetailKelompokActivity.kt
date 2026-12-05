@@ -162,10 +162,11 @@ class DetailKelompokActivity : AppCompatActivity() {
         }
 
         // Hitung angka statistik
-        val totalSemua = kelompok.daftarKegiatan.size
-        val totalTersisa = kelompok.daftarKegiatan.count { !it.selesai && !it.tidakSelesai }
-        val totalSelesai = kelompok.daftarKegiatan.count { it.selesai }
-        val totalTerlewat = kelompok.daftarKegiatan.count { it.tidakSelesai }
+        val kegiatanHariIni = kelompok.kegiatanHariIni()
+        val totalSemua = kegiatanHariIni.size
+        val totalTersisa = kegiatanHariIni.count { !it.selesai && !it.tidakSelesai }
+        val totalSelesai = kegiatanHariIni.count { it.selesai }
+        val totalTerlewat = kegiatanHariIni.count { it.tidakSelesai }
 
         val angkaSemua = findViewById<TextView>(R.id.angkaStatSemua)
         val angkaTersisa = findViewById<TextView>(R.id.angkaStatTersisa)
@@ -258,10 +259,10 @@ class DetailKelompokActivity : AppCompatActivity() {
 
         // Saring kegiatan sesuai kartu statistik yang dipilih
         val kegiatanTampil = when (filterAktif) {
-            1 -> kelompok.daftarKegiatan.filter { !it.selesai && !it.tidakSelesai }
-            2 -> kelompok.daftarKegiatan.filter { it.selesai }
-            3 -> kelompok.daftarKegiatan.filter { it.tidakSelesai }
-            else -> kelompok.daftarKegiatan
+            1 -> kegiatanHariIni.filter { !it.selesai && !it.tidakSelesai }
+            2 -> kegiatanHariIni.filter { it.selesai }
+            3 -> kegiatanHariIni.filter { it.tidakSelesai }
+            else -> kegiatanHariIni
         }
 
         val wadahKegiatan = findViewById<LinearLayout>(R.id.wadahDetailKegiatan)
@@ -278,14 +279,18 @@ class DetailKelompokActivity : AppCompatActivity() {
             val namaBersih = kegiatan.teks.replace(Regex("^\\[.*?\\]\\s*"), "")
             if (kegiatan.waktuJam.isNotEmpty()) {
                 wadahWaktu.visibility = View.VISIBLE
-                teksWaktu.text = if (kegiatan.durasiJam > 0) {
-                    "${kegiatan.waktuJam} - ${DataTugas.hitungJamSelesai(kegiatan.waktuJam, kegiatan.durasiJam)}"
+                teksWaktu.text = if (kegiatan.durasiMenit > 0) {
+                    "${kegiatan.waktuJam} - ${DataTugas.hitungJamSelesai(kegiatan.waktuJam, kegiatan.durasiMenit)}"
                 } else {
                     kegiatan.waktuJam
                 }
             } else {
                 wadahWaktu.visibility = View.GONE
             }
+
+            val teksCatatan = itemView.findViewById<TextView>(R.id.teksCatatanItemDetail)
+            teksCatatan.visibility = if (kegiatan.catatan.isNotBlank()) View.VISIBLE else View.GONE
+            teksCatatan.text = "📝 ${kegiatan.catatan}"
 
             when {
                 kegiatan.selesai -> {

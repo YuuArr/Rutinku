@@ -77,8 +77,8 @@ class WidgetTugasProvider : AppWidgetProvider() {
             val warnaSubTeks = if (gelap) Color.parseColor("#E0E0E0") else Color.parseColor("#333333")
 
             val judulTampil = kelompok?.judul ?: "Belum ada jadwal"
-            val totalKeg = kelompok?.daftarKegiatan?.size ?: 0
-            val selesaiKeg = kelompok?.daftarKegiatan?.count { it.selesai } ?: 0
+            val totalKeg = kelompok?.kegiatanHariIni()?.size ?: 0
+            val selesaiKeg = kelompok?.kegiatanHariIni()?.count { it.selesai } ?: 0
             val kegiatanTampilCount = if (sembunyiSelesai) (totalKeg - selesaiKeg) else totalKeg
 
             // Intent buka detail saat judul diklik

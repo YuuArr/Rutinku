@@ -26,6 +26,17 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <ImageView
+                android:id="@+id/peganganGeserBaris"
+                android:layout_width="28dp"
+                android:layout_height="32dp"
+                android:layout_marginEnd="6dp"
+                android:contentDescription="Tahan lalu geser untuk mengubah urutan"
+                android:paddingVertical="4dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_geser"
+                app:tint="@color/teks_sekunder" />
+
             <EditText
                 android:id="@+id/inputNamaKegiatan"
                 android:layout_width="0dp"
@@ -101,6 +112,32 @@
                 android:textAllCaps="false"
                 android:textSize="12sp"
                 android:visibility="gone"
+                app:cornerRadius="18dp" />
+
+            <Button
+                android:id="@+id/tombolHariKegiatan"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="📅 Setiap hari"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                app:cornerRadius="18dp" />
+
+            <Button
+                android:id="@+id/tombolCatatanKegiatan"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="📝 Catatan"
+                android:textAllCaps="false"
+                android:textSize="12sp"
                 app:cornerRadius="18dp" />
         </LinearLayout>
         </HorizontalScrollView>

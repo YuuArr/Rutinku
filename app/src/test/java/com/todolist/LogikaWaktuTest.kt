@@ -16,20 +16,20 @@ class LogikaWaktuTest {
             add(Calendar.DAY_OF_YEAR, hariTambah)
         }
 
-    private fun kegiatan(waktu: String, durasi: Int = 0) = ItemKegiatan(1, "Mandi", waktu, durasi)
+    private fun kegiatan(waktu: String, durasiMenit: Int = 0) = ItemKegiatan(1, "Mandi", waktu, durasiMenit = durasiMenit)
 
     @Test
     fun hitungJamSelesai_melewatiTengahMalam() {
-        assertEquals("01:30", DataTugas.hitungJamSelesai("23:30", 2))
-        assertEquals("08:15", DataTugas.hitungJamSelesai("07:15", 1))
-        assertEquals("abc", DataTugas.hitungJamSelesai("abc", 1))
+        assertEquals("01:30", DataTugas.hitungJamSelesai("23:30", 120))
+        assertEquals("08:15", DataTugas.hitungJamSelesai("07:15", 60))
+        assertEquals("08:00", DataTugas.hitungJamSelesai("07:15", 45))
     }
 
     @Test
     fun formatTeksKegiatan_denganDanTanpaDurasi() {
         assertEquals("Mandi", DataTugas.formatTeksKegiatan(kegiatan("")))
         assertEquals("[05:00] Mandi", DataTugas.formatTeksKegiatan(kegiatan("05:00")))
-        assertEquals("[05:00 - 07:00] Mandi", DataTugas.formatTeksKegiatan(kegiatan("05:00", 2)))
+        assertEquals("[05:00 - 07:00] Mandi", DataTugas.formatTeksKegiatan(kegiatan("05:00", 120)))
     }
 
     @Test
@@ -39,7 +39,7 @@ class LogikaWaktuTest {
 
     @Test
     fun terlewat_setelahJamMulaiDitambahDurasi() {
-        val keg = kegiatan("08:00", 1)
+        val keg = kegiatan("08:00", 60)
         assertFalse(DataTugas.isTerlewat(keg, jam(8, 30)))   // masih dalam durasi
         assertTrue(DataTugas.isTerlewat(keg, jam(9, 1)))     // sudah lewat 09:00
     }

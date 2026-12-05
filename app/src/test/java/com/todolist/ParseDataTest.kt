@@ -42,6 +42,19 @@ class ParseDataTest {
     }
 
     @Test
+    fun durasiJamLama_dimigrasiKeMenit() {
+        val json = """[{"id":1,"judul":"A","daftarKegiatan":[{"id":1,"teks":"Kerja","waktuJam":"08:00","durasiJam":2}]}]"""
+
+        val keg = DataTugas.parseDaftarKelompok(json)!![0].daftarKegiatan[0]
+
+        assertEquals(120, keg.durasiMenit)
+        assertEquals(0, keg.durasiJam)
+        assertTrue(keg.hariKhusus.isEmpty())
+        assertEquals("", keg.catatan)
+        assertEquals("[08:00 - 10:00] Kerja", DataTugas.formatTeksKegiatan(keg))
+    }
+
+    @Test
     fun jsonNull_menjadiDaftarKosong() {
         assertTrue(DataTugas.parseDaftarKelompok("null")!!.isEmpty())
     }

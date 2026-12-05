@@ -128,7 +128,7 @@ object RepoRiwayat {
         val perKelompok = DatabaseRutinku.ambil(context).riwayatDao().hariPerKelompok().groupBy { it.idKelompok }
         return kelompokHariIni.associate { k ->
             val riwayat = perKelompok[k.id].orEmpty().map { it.tuntas }
-            val tuntasHariIni = k.isNotifAktif && k.daftarKegiatan.isNotEmpty() && k.daftarKegiatan.all { it.selesai }
+            val tuntasHariIni = k.isNotifAktif && k.kegiatanHariIni().let { h -> h.isNotEmpty() && h.all { it.selesai } }
             k.id to hitungStreak(riwayat, tuntasHariIni)
         }
     }

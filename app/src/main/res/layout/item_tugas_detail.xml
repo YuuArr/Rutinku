@@ -71,6 +71,17 @@
                 android:textColor="@color/teks_utama"
                 android:textSize="14sp"
                 android:textStyle="bold" />
+
+            <!-- Catatan singkat (opsional) -->
+            <TextView
+                android:id="@+id/teksCatatanItemDetail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Catatan"
+                android:textColor="@color/teks_sekunder"
+                android:textSize="12sp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

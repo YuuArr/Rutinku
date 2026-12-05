@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.DragEvent
 import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
@@ -22,7 +23,12 @@ import com.google.android.material.card.MaterialCardView
 import java.util.Calendar
 
 /** Pilihan tambahan satu baris input kegiatan (disimpan di tag view baris). */
-private class NilaiBaris(var durasiJam: Int = 0, var pengingatSebelumMenit: Int = 0)
+private class NilaiBaris(
+    var durasiMenit: Int = 0,
+    var pengingatSebelumMenit: Int = 0,
+    var hariKhusus: List<Int> = emptyList(),
+    var catatan: String = ""
+)
 
 class BuatKelompokActivity : AppCompatActivity() {
 
@@ -31,6 +37,7 @@ class BuatKelompokActivity : AppCompatActivity() {
     private var jumlahHariAktif: Int = 1
     private val hariDipilihSet = mutableSetOf<Int>()
     private var sedangSyncHari = false
+    private var urutanManual = false
 
     private lateinit var petaTombolHari: Map<Int, TextView>
 
@@ -189,11 +196,12 @@ class BuatKelompokActivity : AppCompatActivity() {
                     wadahStepperHari.visibility = View.GONE
                 }
 
+                urutanManual = kelompok.urutanManual
                 for (keg in kelompok.daftarKegiatan) {
                     val namaBersih = keg.teks.replace(Regex("^\\[.*?\\]\\s*"), "")
                     tambahBarisInputKegiatan(
                         wadahKegiatan, namaBersih, keg.waktuJam,
-                        NilaiBaris(keg.durasiJam, keg.pengingatSebelumMenit)
+                        NilaiBaris(keg.durasiMenit, keg.pengingatSebelumMenit, keg.hariKhusus, keg.catatan)
                     )
                 }
             }
@@ -202,6 +210,9 @@ class BuatKelompokActivity : AppCompatActivity() {
         }
 
         perbaruiTampilanHariDanMasaAktif()
+
+        // Urutkan kegiatan dengan menyeret pegangan di kiri baris
+        wadahKegiatan.setOnDragListener { v, e -> tanganiSeret(wadahKegiatan, v, e) }
 
         tombolTambahKegiatan.setOnClickListener {
             tambahBarisInputKegiatan(wadahKegiatan)
@@ -216,18 +227,23 @@ class BuatKelompokActivity : AppCompatActivity() {
 
             val listKegiatanMentah = mutableListOf<ItemKegiatan>()
             var idKeg = 1
-            for (viewBaris in daftarViewKegiatan) {
+            // Ikuti urutan baris di layar (bisa sudah diseret pengguna)
+            for (viewBaris in daftarViewKegiatan.sortedBy { wadahKegiatan.indexOfChild(it) }) {
                 val inputTeks = viewBaris.findViewById<EditText>(R.id.inputNamaKegiatan).text.toString().trim()
                 var teksJam = viewBaris.findViewById<MaterialButton>(R.id.tombolJamKegiatan).text.toString()
                 if (teksJam == "Set Jam") teksJam = ""
 
                 val nilai = (viewBaris.tag as? NilaiBaris) ?: NilaiBaris()
+                val adaJam = teksJam.isNotEmpty()
 
                 if (inputTeks.isNotEmpty()) {
                     listKegiatanMentah.add(
                         ItemKegiatan(
-                            idKeg, inputTeks, teksJam, nilai.durasiJam,
-                            pengingatSebelumMenit = if (teksJam.isEmpty()) 0 else nilai.pengingatSebelumMenit
+                            id = idKeg, teks = inputTeks, waktuJam = teksJam,
+                            durasiMenit = if (adaJam) nilai.durasiMenit else 0,
+                            pengingatSebelumMenit = if (adaJam) nilai.pengingatSebelumMenit else 0,
+                            hariKhusus = if (nilai.hariKhusus.size == 7) emptyList() else nilai.hariKhusus,
+                            catatan = nilai.catatan.trim()
                         )
                     )
                     idKeg++
@@ -239,10 +255,14 @@ class BuatKelompokActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            val listKegiatanTerurut = listKegiatanMentah.sortedWith(
-                compareBy<ItemKegiatan> { it.waktuJam.isEmpty() }
-                    .thenBy { it.waktuJam }
-            ).toMutableList()
+            val listKegiatanTerurut = if (urutanManual) {
+                listKegiatanMentah
+            } else {
+                listKegiatanMentah.sortedWith(
+                    compareBy<ItemKegiatan> { it.waktuJam.isEmpty() }
+                        .thenBy { it.waktuJam }
+                ).toMutableList()
+            }
 
             val hariDipilih = hariDipilihSet.toMutableList()
 
@@ -293,7 +313,8 @@ class BuatKelompokActivity : AppCompatActivity() {
                 tampilDiNotifikasi = pakaiNotif,
                 durasiHari = durasi,
                 waktuKadaluarsa = batasWaktuMillis,
-                indeksWarna = warnaTerpilih
+                indeksWarna = warnaTerpilih,
+                urutanManual = urutanManual
             )
 
             val ditunda = if (langsungAktif) DataTugas.tundaKegiatanYangSudahLewat(kelompokBaru) else emptyList()
@@ -397,11 +418,14 @@ class BuatKelompokActivity : AppCompatActivity() {
         val tombolJam = viewBaris.findViewById<MaterialButton>(R.id.tombolJamKegiatan)
         val tombolDurasi = viewBaris.findViewById<MaterialButton>(R.id.tombolDurasiKegiatan)
         val tombolPengingat = viewBaris.findViewById<MaterialButton>(R.id.tombolPengingatKegiatan)
+        val tombolHari = viewBaris.findViewById<MaterialButton>(R.id.tombolHariKegiatan)
+        val tombolCatatan = viewBaris.findViewById<MaterialButton>(R.id.tombolCatatanKegiatan)
         val tombolHapus = viewBaris.findViewById<ImageButton>(R.id.tombolHapusBaris)
+        val pegangan = viewBaris.findViewById<ImageView>(R.id.peganganGeserBaris)
 
         val modeGelap = DataTugas.isModeGelap(this)
         val warnaChip = if (modeGelap) Color.parseColor("#00E5FF") else Color.parseColor("#1976D2")
-        for (tombol in listOf(tombolJam, tombolDurasi, tombolPengingat)) {
+        for (tombol in listOf(tombolJam, tombolDurasi, tombolPengingat, tombolHari, tombolCatatan)) {
             tombol.setTextColor(warnaChip)
             tombol.strokeColor = ColorStateList.valueOf(warnaChip)
         }
@@ -410,15 +434,20 @@ class BuatKelompokActivity : AppCompatActivity() {
         viewBaris.tag = nilai
 
         fun teksPengingat(menit: Int) = if (menit > 0) "🔔 $menit mnt sebelum" else "🔔 Tepat waktu"
+        fun teksDurasi(menit: Int) = if (menit > 0) "Durasi: ${DataTugas.teksDurasi(menit)}" else "Durasi: -"
+        fun teksHari() = "📅 ${DataTugas.teksHariKhusus(nilai.hariKhusus)}"
+        fun teksCatatan() = if (nilai.catatan.isBlank()) "📝 Catatan" else "📝 ${nilai.catatan.take(14)}…"
 
         if (teksAwal.isNotEmpty()) inputTeks.setText(teksAwal)
         if (jamAwal.isNotEmpty()) {
             tombolJam.text = jamAwal
             tombolDurasi.visibility = View.VISIBLE
-            tombolDurasi.text = if (nilai.durasiJam > 0) "Durasi: ${nilai.durasiJam} Jam" else "Durasi: -"
+            tombolDurasi.text = teksDurasi(nilai.durasiMenit)
             tombolPengingat.visibility = View.VISIBLE
             tombolPengingat.text = teksPengingat(nilai.pengingatSebelumMenit)
         }
+        tombolHari.text = teksHari()
+        tombolCatatan.text = teksCatatan()
 
         tombolJam.setOnClickListener {
             val kalender = Calendar.getInstance()
@@ -430,12 +459,13 @@ class BuatKelompokActivity : AppCompatActivity() {
         }
 
         tombolDurasi.setOnClickListener {
-            val pilihanDurasi = arrayOf("Tanpa durasi", "1 Jam", "2 Jam", "3 Jam", "4 Jam", "5 Jam", "6 Jam")
+            val pilihan = DataTugas.PILIHAN_DURASI_MENIT
+            val label = pilihan.map { if (it == 0) "Tanpa durasi" else DataTugas.teksDurasi(it) }.toTypedArray()
             AlertDialog.Builder(this)
                 .setTitle("Berapa lama kegiatan berlangsung?")
-                .setItems(pilihanDurasi) { _, which ->
-                    nilai.durasiJam = which
-                    tombolDurasi.text = if (which == 0) "Durasi: -" else "Durasi: $which Jam"
+                .setItems(label) { _, which ->
+                    nilai.durasiMenit = pilihan[which]
+                    tombolDurasi.text = teksDurasi(pilihan[which])
                 }
                 .show()
         }
@@ -452,12 +482,96 @@ class BuatKelompokActivity : AppCompatActivity() {
                 .show()
         }
 
+        tombolHari.setOnClickListener {
+            val hari = DataTugas.HARI_SEPEKAN
+            val namaPanjang = arrayOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+            // Kosong = setiap hari: tampilkan semua tercentang
+            val tercentang = BooleanArray(7) { nilai.hariKhusus.isEmpty() || hari[it].first in nilai.hariKhusus }
+            AlertDialog.Builder(this)
+                .setTitle("Kegiatan ini berlaku pada hari")
+                .setMultiChoiceItems(namaPanjang, tercentang) { _, i, cek -> tercentang[i] = cek }
+                .setPositiveButton("Simpan") { _, _ ->
+                    val dipilih = hari.filterIndexed { i, _ -> tercentang[i] }.map { it.first }
+                    if (dipilih.isEmpty()) {
+                        Pesan.tampil(this, "Pilih minimal 1 hari")
+                        return@setPositiveButton
+                    }
+                    nilai.hariKhusus = if (dipilih.size == 7) emptyList() else dipilih
+                    tombolHari.text = teksHari()
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
+
+        tombolCatatan.setOnClickListener {
+            val input = EditText(this).apply {
+                setText(nilai.catatan)
+                hint = "Mis. bawa botol minum"
+                maxLines = 3
+                filters = arrayOf(android.text.InputFilter.LengthFilter(120))
+            }
+            val wadahInput = android.widget.FrameLayout(this).apply {
+                val pad = (20 * resources.displayMetrics.density).toInt()
+                setPadding(pad, pad / 2, pad, 0)
+                addView(input)
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Catatan kegiatan")
+                .setView(wadahInput)
+                .setPositiveButton("Simpan") { _, _ ->
+                    nilai.catatan = input.text.toString().trim()
+                    tombolCatatan.text = teksCatatan()
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
+
         tombolHapus.setOnClickListener {
             wadah.removeView(viewBaris)
             daftarViewKegiatan.remove(viewBaris)
         }
 
+        // Tahan pegangan lalu geser untuk memindah baris
+        pegangan.setOnLongClickListener {
+            viewBaris.startDragAndDrop(null, View.DragShadowBuilder(viewBaris), viewBaris, 0)
+            viewBaris.alpha = 0.3f
+            true
+        }
+        // Kolom teks menerima seretan teks secara bawaan; alihkan ke penanganan urutan
+        viewBaris.setOnDragListener { v, e -> tanganiSeret(wadah, v, e) }
+        inputTeks.setOnDragListener { v, e -> tanganiSeret(wadah, v, e) }
+
         wadah.addView(viewBaris)
         daftarViewKegiatan.add(viewBaris)
+    }
+
+    /** Memindah baris yang diseret ke posisi jari. [v] = view yang menerima event (wadah atau isinya). */
+    private fun tanganiSeret(wadah: LinearLayout, v: View, e: DragEvent): Boolean {
+        val diseret = e.localState as? View ?: return false
+        when (e.action) {
+            DragEvent.ACTION_DRAG_LOCATION -> {
+                // Ubah koordinat event ke koordinat wadah
+                val posV = IntArray(2).also { v.getLocationOnScreen(it) }
+                val posWadah = IntArray(2).also { wadah.getLocationOnScreen(it) }
+                val y = e.y + posV[1] - posWadah[1]
+
+                var sisip = wadah.childCount
+                for (i in 0 until wadah.childCount) {
+                    val anak = wadah.getChildAt(i)
+                    if (y < anak.top + anak.height / 2f) {
+                        sisip = i
+                        break
+                    }
+                }
+                val posisi = wadah.indexOfChild(diseret)
+                if (posisi >= 0 && sisip != posisi && sisip != posisi + 1) {
+                    wadah.removeView(diseret)
+                    wadah.addView(diseret, if (sisip > posisi) sisip - 1 else sisip)
+                    urutanManual = true
+                }
+            }
+            DragEvent.ACTION_DRAG_ENDED -> diseret.alpha = 1f
+        }
+        return true
     }
 }

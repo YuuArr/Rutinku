@@ -37,9 +37,9 @@ class WidgetTugasFactory(
         if (kelompok != null) {
             idKelompokTampil = kelompok.id
             daftarItem = if (sembunyiSelesai) {
-                kelompok.daftarKegiatan.filter { !it.selesai }
+                kelompok.kegiatanHariIni().filter { !it.selesai }
             } else {
-                kelompok.daftarKegiatan.toList()
+                kelompok.kegiatanHariIni()
             }
             teksPutih = DataTugas.isWarnaGelapWidget(context, kelompok)
         } else {

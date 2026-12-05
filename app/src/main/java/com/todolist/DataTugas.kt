@@ -32,14 +32,27 @@ data class ItemKegiatan(
     val id: Int,
     var teks: String,
     var waktuJam: String = "",
+    // Format lama (durasi dalam jam). Hanya dibaca saat migrasi ke durasiMenit, selalu 0 setelahnya.
     var durasiJam: Int = 0,
     var selesai: Boolean = false,
     var tidakSelesai: Boolean = false,
     // Batas waktu sebelum momen ini tidak dihitung "Terlewat" (kegiatan dibuat setelah jamnya lewat)
     var berlakuMulai: Long = 0L,
     // Pengingat tambahan N menit sebelum jam mulai (0 = hanya tepat waktu)
-    var pengingatSebelumMenit: Int = 0
-)
+    var pengingatSebelumMenit: Int = 0,
+    var durasiMenit: Int = 0,
+    // Hari (Calendar.DAY_OF_WEEK) kegiatan ini berlaku; kosong = setiap hari kelompok aktif
+    var hariKhusus: List<Int> = emptyList(),
+    var catatan: String = ""
+) {
+    fun berlakuPada(hari: Int): Boolean = hariKhusus.isEmpty() || hari in hariKhusus
+}
+
+/** Kegiatan yang berlaku pada hari [kalender] (default: hari ini). */
+fun KelompokTugas.kegiatanHariIni(kalender: Calendar = Calendar.getInstance()): List<ItemKegiatan> {
+    val hari = kalender.get(Calendar.DAY_OF_WEEK)
+    return daftarKegiatan.filter { it.berlakuPada(hari) }
+}
 
 /** Ringkasan kegiatan hari ini untuk notifikasi pagi/malam. */
 data class RingkasanHariIni(
@@ -58,7 +71,9 @@ data class KelompokTugas(
     var tampilDiNotifikasi: Boolean = true, // Mengatur tampil/tidaknya di panel notifikasi
     var durasiHari: Int = 0,
     var waktuKadaluarsa: Long? = null,
-    var indeksWarna: Int = -1
+    var indeksWarna: Int = -1,
+    // true = urutan kegiatan diatur pengguna (diseret), bukan diurutkan otomatis menurut jam
+    var urutanManual: Boolean = false
 )
 
 object DataTugas {
@@ -165,8 +180,8 @@ object DataTugas {
         val namaBersih = kegiatan.teks.replace(Regex("^\\[.*?\\]\\s*"), "")
         if (kegiatan.waktuJam.isEmpty()) return namaBersih
 
-        return if (kegiatan.durasiJam > 0) {
-            val jamSelesai = hitungJamSelesai(kegiatan.waktuJam, kegiatan.durasiJam)
+        return if (kegiatan.durasiMenit > 0) {
+            val jamSelesai = hitungJamSelesai(kegiatan.waktuJam, kegiatan.durasiMenit)
             "[${kegiatan.waktuJam} - $jamSelesai] $namaBersih"
         } else {
             "[${kegiatan.waktuJam}] $namaBersih"
@@ -191,15 +206,56 @@ object DataTugas {
         controller.isAppearanceLightNavigationBars = !gelap
     }
 
-    fun hitungJamSelesai(jamMulai: String, durasiJam: Int): String {
+    fun hitungJamSelesai(jamMulai: String, durasiMenit: Int): String {
         val parts = jamMulai.split(":")
         if (parts.size != 2) return jamMulai
         val jam = parts[0].toIntOrNull() ?: return jamMulai
         val menit = parts[1].toIntOrNull() ?: return jamMulai
 
-        val jamAkhir = (jam + durasiJam) % 24
-        return String.format(Locale.ROOT, "%02d:%02d", jamAkhir, menit)
+        val totalAkhir = (jam * 60 + menit + durasiMenit) % (24 * 60)
+        return String.format(Locale.ROOT, "%02d:%02d", totalAkhir / 60, totalAkhir % 60)
     }
+
+    /** "45 mnt", "1 jam", "1 jam 30 mnt". */
+    fun teksDurasi(menit: Int): String {
+        val j = menit / 60
+        val m = menit % 60
+        return when {
+            j == 0 -> "$m mnt"
+            m == 0 -> "$j jam"
+            else -> "$j jam $m mnt"
+        }
+    }
+
+    val PILIHAN_DURASI_MENIT = intArrayOf(0, 15, 30, 45, 60, 90, 120, 180, 240, 300, 360)
+
+    /** Urutan hari Senin..Minggu dengan nama pendeknya. */
+    val HARI_SEPEKAN = listOf(
+        Calendar.MONDAY to "Sen", Calendar.TUESDAY to "Sel", Calendar.WEDNESDAY to "Rab",
+        Calendar.THURSDAY to "Kam", Calendar.FRIDAY to "Jum", Calendar.SATURDAY to "Sab",
+        Calendar.SUNDAY to "Min"
+    )
+
+    /**
+     * Salinan kelompok dengan ID baru: status kegiatan dikosongkan dan kelompok dalam keadaan
+     * nonaktif agar tidak langsung memunculkan notifikasi/alarm.
+     */
+    fun duplikatKelompok(asal: KelompokTugas, idBaru: Int, indeksWarna: Int): KelompokTugas =
+        asal.copy(
+            id = idBaru,
+            judul = "${asal.judul} (salinan)",
+            daftarKegiatan = asal.daftarKegiatan.map {
+                it.copy(selesai = false, tidakSelesai = false, berlakuMulai = 0L, hariKhusus = it.hariKhusus.toList())
+            }.toMutableList(),
+            hariPengulangan = asal.hariPengulangan.toMutableList(),
+            isNotifAktif = false,
+            waktuKadaluarsa = null,
+            indeksWarna = indeksWarna
+        )
+
+    fun teksHariKhusus(hari: List<Int>): String =
+        if (hari.isEmpty() || hari.size == 7) "Setiap hari"
+        else HARI_SEPEKAN.filter { it.first in hari }.joinToString(", ") { it.second }
 
     fun simpanData(context: Context) {
         val prefs = context.getSharedPreferences("TugasPrefs", Context.MODE_PRIVATE)
@@ -260,7 +316,15 @@ object DataTugas {
         val kegiatanBersih = kegiatanMentah.orEmpty().filterNotNull().map { keg ->
             val teks: String? = keg.teks
             val jam: String? = keg.waktuJam
-            keg.copy(teks = teks.orEmpty(), waktuJam = jam.orEmpty())
+            val hari: List<Int?>? = keg.hariKhusus
+            val catatan: String? = keg.catatan
+            // Migrasi data lama: durasi dalam jam -> menit
+            val durasi = if (keg.durasiMenit <= 0 && keg.durasiJam > 0) keg.durasiJam * 60 else keg.durasiMenit
+            keg.copy(
+                teks = teks.orEmpty(), waktuJam = jam.orEmpty(),
+                durasiJam = 0, durasiMenit = durasi,
+                hariKhusus = hari.orEmpty().filterNotNull(), catatan = catatan.orEmpty()
+            )
         }
         return kelompok.copy(
             judul = judulMentah.orEmpty(),
@@ -299,7 +363,7 @@ object DataTugas {
                     continue
                 }
 
-                for (kegiatan in kelompok.daftarKegiatan) {
+                for (kegiatan in kelompok.kegiatanHariIni(sekarang)) {
                     if (!kegiatan.selesai && !kegiatan.tidakSelesai && isTerlewat(kegiatan, sekarang)) {
                         kegiatan.tidakSelesai = true
                         adaPerubahan = true
@@ -323,7 +387,7 @@ object DataTugas {
             set(Calendar.MINUTE, menit)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-            add(Calendar.HOUR_OF_DAY, kegiatan.durasiJam)
+            add(Calendar.MINUTE, kegiatan.durasiMenit)
         }
     }
 
@@ -343,7 +407,7 @@ object DataTugas {
         sekarang: Calendar = Calendar.getInstance()
     ): List<ItemKegiatan> {
         val ditunda = mutableListOf<ItemKegiatan>()
-        for (kegiatan in kelompok.daftarKegiatan) {
+        for (kegiatan in kelompok.kegiatanHariIni(sekarang)) {
             if (kegiatan.selesai || kegiatan.tidakSelesai) continue
             val batas = hitungBatasWaktu(kegiatan, sekarang) ?: continue
             if (batas.timeInMillis <= kegiatan.berlakuMulai) continue // sudah ditunda sebelumnya
@@ -511,7 +575,7 @@ object DataTugas {
     fun hitungRingkasanHariIni(daftar: List<KelompokTugas>, sekarang: Calendar): RingkasanHariIni {
         val aktif = daftar.filter { it.isNotifAktif }
         val kegiatanHariIni = aktif.flatMap { k ->
-            k.daftarKegiatan.filter { it.berlakuMulai <= sekarang.timeInMillis }
+            k.kegiatanHariIni(sekarang).filter { it.berlakuMulai <= sekarang.timeInMillis }
         }
         val jamSekarang = String.format(
             Locale.ROOT, "%02d:%02d", sekarang.get(Calendar.HOUR_OF_DAY), sekarang.get(Calendar.MINUTE)
@@ -520,7 +584,7 @@ object DataTugas {
             .filter { !it.selesai && !it.tidakSelesai && it.waktuJam.isNotEmpty() && it.waktuJam >= jamSekarang }
             .minByOrNull { it.waktuJam }
         return RingkasanHariIni(
-            jumlahKelompok = aktif.count { k -> k.daftarKegiatan.any { it.berlakuMulai <= sekarang.timeInMillis } },
+            jumlahKelompok = aktif.count { k -> k.kegiatanHariIni(sekarang).any { it.berlakuMulai <= sekarang.timeInMillis } },
             total = kegiatanHariIni.size,
             selesai = kegiatanHariIni.count { it.selesai },
             berikutnya = berikutnya
@@ -621,7 +685,8 @@ object DataTugas {
             }
         }
 
-        val kegiatanAktif = kelompok.daftarKegiatan.filter { !it.selesai && !it.tidakSelesai }
+        val kegiatanHariIni = kelompok.kegiatanHariIni()
+        val kegiatanAktif = kegiatanHariIni.filter { !it.selesai && !it.tidakSelesai }
 
         // Semua kegiatan hari ini beres (atau kelompok nonaktif): sembunyikan notifikasi saja.
         // Kelompok tetap aktif agar di-reset lagi pada hari berikutnya.
@@ -631,8 +696,8 @@ object DataTugas {
         }
 
         val jumlahTersisa = kegiatanAktif.size
-        val jumlahSelesai = kelompok.daftarKegiatan.count { it.selesai }
-        val jumlahTidakSelesai = kelompok.daftarKegiatan.count { it.tidakSelesai }
+        val jumlahSelesai = kegiatanHariIni.count { it.selesai }
+        val jumlahTidakSelesai = kegiatanHariIni.count { it.tidakSelesai }
 
         val tampilanRingkas = RemoteViews(context.packageName, R.layout.layout_notifikasi_ringkas)
         tampilanRingkas.setTextViewText(R.id.teksJudulRingkas, "📝 ${kelompok.judul}")
@@ -756,6 +821,9 @@ object DataTugas {
         if (kalenderMulai.before(Calendar.getInstance())) {
             kalenderMulai.add(Calendar.DATE, 1)
         }
+        // Kegiatan khusus hari tertentu: tidak perlu alarm di hari lain
+        // (alarm dipasang ulang setiap reset harian)
+        if (!kegiatan.berlakuPada(kalenderMulai.get(Calendar.DAY_OF_WEEK))) return
 
         pasangAlarmPresisi(alarmManager, kalenderMulai.timeInMillis, pendingMulai)
 
@@ -770,7 +838,7 @@ object DataTugas {
         )
 
         val kalenderSelesai = (kalenderMulai.clone() as Calendar).apply {
-            add(Calendar.HOUR_OF_DAY, if (kegiatan.durasiJam > 0) kegiatan.durasiJam else 0)
+            add(Calendar.MINUTE, kegiatan.durasiMenit.coerceAtLeast(0))
             add(Calendar.MINUTE, 1)
         }
 
@@ -793,7 +861,7 @@ object DataTugas {
         }
 
         // Peringatan menjelang batas waktu untuk kegiatan yang cukup panjang
-        val durasi = durasiMenit(kegiatan)
+        val durasi = kegiatan.durasiMenit
         if (durasi >= 2 * MENIT_MENJELANG_BATAS) {
             val waktuMenjelang = kalenderMulai.timeInMillis + (durasi - MENIT_MENJELANG_BATAS) * 60_000L
             if (waktuMenjelang > sekarang) {
@@ -807,8 +875,6 @@ object DataTugas {
         }
     }
 
-    /** Lama kegiatan dalam menit. */
-    fun durasiMenit(kegiatan: ItemKegiatan): Int = kegiatan.durasiJam * 60
 
     private const val OFFSET_ALARM_KADALUARSA = 500000
 
@@ -845,6 +911,16 @@ object DataTugas {
             Locale.ROOT, "%04d-%02d-%02d",
             kalender.get(Calendar.YEAR), kalender.get(Calendar.MONTH) + 1, kalender.get(Calendar.DAY_OF_MONTH)
         )
+
+    /** Kebalikan [kunciTanggal]: "2026-12-05" -> Calendar tengah hari tanggal itu, atau null bila tidak valid. */
+    fun parseKunciTanggal(teks: String): Calendar? {
+        val bagian = teks.split("-").mapNotNull { it.toIntOrNull() }
+        if (bagian.size != 3) return null
+        return Calendar.getInstance().apply {
+            clear()
+            set(bagian[0], bagian[1] - 1, bagian[2], 12, 0, 0)
+        }
+    }
 
     /**
      * Reset harian kelompok berjadwal, maksimal sekali per tanggal.
@@ -919,8 +995,12 @@ object DataTugas {
      */
     fun buatSnapshotRiwayat(daftar: List<KelompokTugas>, tanggal: String): List<RiwayatKegiatan> {
         val hasil = mutableListOf<RiwayatKegiatan>()
+        val kalenderTanggal = parseKunciTanggal(tanggal)
         for (kelompok in daftar.filter { it.isNotifAktif }) {
-            for (keg in kelompok.daftarKegiatan) {
+            val kegiatanHariItu = if (kalenderTanggal != null) {
+                kelompok.kegiatanHariIni(kalenderTanggal)
+            } else kelompok.daftarKegiatan
+            for (keg in kegiatanHariItu) {
                 val ditundaHariItu = keg.berlakuMulai > 0L &&
                     kunciTanggal(Calendar.getInstance().apply { timeInMillis = keg.berlakuMulai }) == tanggal
                 if (ditundaHariItu && !keg.selesai) continue

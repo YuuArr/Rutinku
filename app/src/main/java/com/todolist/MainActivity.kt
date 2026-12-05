@@ -137,6 +137,34 @@ class MainActivity : AppCompatActivity() {
 
     private fun tampilkanPesan(pesan: String) = Pesan.tampil(this, pesan)
 
+    private fun duplikatKelompok(idKelompok: Int) {
+        val asal = DataTugas.daftarKelompok.find { it.id == idKelompok } ?: return
+        var idBaru = System.currentTimeMillis().toInt()
+        while (DataTugas.daftarKelompok.any { it.id == idBaru }) idBaru++
+        val salinan = DataTugas.duplikatKelompok(asal, idBaru, DataTugas.ambilIndeksWarnaAcak())
+        DataTugas.daftarKelompok.add(salinan)
+        DataTugas.simpanData(this)
+        renderKelompokDiLayar()
+        tampilkanPesan("Disalin (nonaktif). Nyalakan sakelarnya bila siap.")
+    }
+
+    private fun konfirmasiHapus(idKelompok: Int) {
+        val kelompok = DataTugas.daftarKelompok.find { it.id == idKelompok } ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Hapus Kelompok")
+            .setMessage("Hapus '${kelompok.judul}'?")
+            .setPositiveButton("Hapus") { _, _ ->
+                val terkini = DataTugas.daftarKelompok.find { it.id == idKelompok }
+                if (terkini != null) DataTugas.batalkanAlarmKelompok(this, terkini)
+                DataTugas.daftarKelompok.removeAll { it.id == idKelompok }
+                DataTugas.simpanData(this)
+                NotificationManagerCompat.from(this).cancel(idKelompok)
+                renderKelompokDiLayar()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
     private fun gantiTampilDiNotifikasi(idKelompok: Int) {
         val kelompok = DataTugas.daftarKelompok.find { it.id == idKelompok } ?: return
         kelompok.tampilDiNotifikasi = !kelompok.tampilDiNotifikasi
@@ -357,8 +385,9 @@ class MainActivity : AppCompatActivity() {
             garisPemisah.setBackgroundColor(if (gelap) Color.parseColor("#40FFFFFF") else Color.parseColor("#26000000"))
 
             // Isi data teks
-            val totalKegiatan = kelompok.daftarKegiatan.size
-            val jumlahSelesai = kelompok.daftarKegiatan.count { it.selesai }
+            val kegiatanHariIni = kelompok.kegiatanHariIni()
+            val totalKegiatan = kegiatanHariIni.size
+            val jumlahSelesai = kegiatanHariIni.count { it.selesai }
 
             teksJudul.text = kelompok.judul
             teksInfo.text = "$totalKegiatan Kegiatan"
@@ -380,7 +409,7 @@ class MainActivity : AppCompatActivity() {
 
             // Siapkan teks ringkasan lebih awal agar siap saat dianimasikan memanjang
             val sb = StringBuilder()
-            for (keg in kelompok.daftarKegiatan) {
+            for (keg in kegiatanHariIni) {
                 val teksFormatted = DataTugas.formatTeksKegiatan(keg)
                 when {
                     keg.selesai -> sb.append("✓ <s>$teksFormatted</s><br>")
@@ -411,20 +440,16 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // Tekan lama untuk menghapus kelompok
+            // Tekan lama: menu duplikat / hapus kelompok
             viewKartu.setOnLongClickListener {
                 AlertDialog.Builder(this)
-                    .setTitle("Hapus Kelompok")
-                    .setMessage("Hapus '${kelompok.judul}'?")
-                    .setPositiveButton("Hapus") { _, _ ->
-                        val terkini = DataTugas.daftarKelompok.find { it.id == idKelompok }
-                        if (terkini != null) DataTugas.batalkanAlarmKelompok(this, terkini)
-                        DataTugas.daftarKelompok.removeAll { it.id == idKelompok }
-                        DataTugas.simpanData(this)
-                        NotificationManagerCompat.from(this).cancel(idKelompok)
-                        renderKelompokDiLayar()
+                    .setTitle(kelompok.judul)
+                    .setItems(arrayOf("Duplikat", "Hapus")) { _, pilihan ->
+                        when (pilihan) {
+                            0 -> duplikatKelompok(idKelompok)
+                            1 -> konfirmasiHapus(idKelompok)
+                        }
                     }
-                    .setNegativeButton("Batal", null)
                     .show()
                 return@setOnLongClickListener true
             }

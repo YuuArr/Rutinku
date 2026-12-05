@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import com.todolist.DataTugas
 import com.todolist.DataTugas.StatusKegiatan
 import com.todolist.ItemKegiatan
+import com.todolist.PrediksiRisiko
+import com.todolist.Risiko
 
 /** Label kecil berwarna (status, streak, jadwal). */
 @Composable
@@ -80,9 +82,12 @@ fun BarisKegiatan(
     warnaKeterangan: Color? = null,
     tampilCatatan: Boolean = false,
     onFokus: (() -> Unit)? = null,
-    bentrok: String? = null
+    bentrok: String? = null,
+    risiko: Risiko? = null
 ) {
     val selesai = status == StatusKegiatan.SELESAI
+    val rawan = risiko != null && risiko.peluang >= PrediksiRisiko.AMBANG_RAWAN &&
+        (status == StatusKegiatan.MENUNGGU || status == StatusKegiatan.BERLANGSUNG)
     val bisaDicentang = status != StatusKegiatan.DITUNDA
     Row(
         modifier = modifier.fillMaxWidth()
@@ -92,7 +97,7 @@ fun BarisKegiatan(
     ) {
         Column(Modifier.width(52.dp)) {
             Text(
-                kegiatan.waktuJam.ifEmpty { "â€”" },
+                kegiatan.waktuJam.ifEmpty { "—" },
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = if (status == StatusKegiatan.BERLANGSUNG) MaterialTheme.colorScheme.primary
@@ -114,7 +119,7 @@ fun BarisKegiatan(
                 color = if (selesai) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 maxLines = 2, overflow = TextOverflow.Ellipsis
             )
-            if (keterangan != null || bentrok != null || status != StatusKegiatan.MENUNGGU && status != StatusKegiatan.SELESAI) {
+            if (keterangan != null || bentrok != null || rawan || status != StatusKegiatan.MENUNGGU && status != StatusKegiatan.SELESAI) {
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (keterangan != null) {
@@ -128,6 +133,9 @@ fun BarisKegiatan(
                     LabelStatus(status)
                     if (bentrok != null && status != StatusKegiatan.SELESAI) {
                         Label("Bentrok: $bentrok", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                    }
+                    if (rawan) {
+                        Label("Rawan terlewat", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
                     }
                 }
             }

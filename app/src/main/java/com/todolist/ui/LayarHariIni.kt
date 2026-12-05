@@ -45,6 +45,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.todolist.AcaraKalender
 import com.todolist.DataTugas
 import com.todolist.Kalender
+import com.todolist.PrediksiRisiko
+import com.todolist.Risiko
 import com.todolist.DataTugas.StatusKegiatan
 import com.todolist.Fokus
 import com.todolist.KeadaanFokus
@@ -61,6 +63,7 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
     val context = LocalContext.current
     val fokus by Fokus.keadaan(context).collectAsStateWithLifecycle()
     val acara by vm.acara.collectAsStateWithLifecycle()
+    val risiko by vm.risiko.collectAsStateWithLifecycle()
     val semua = daftar
     if (semua == null) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -83,7 +86,7 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
         if (berikutnya != null) {
             item {
                 KartuBerikutnya(
-                    berikutnya, sekarang,
+                    berikutnya, sekarang, risiko[berikutnya.kelompok.id to berikutnya.kegiatan.id],
                     onSelesai = { vm.tandai(berikutnya.kelompok.id, berikutnya.kegiatan.id, true) },
                     onFokus = { bukaFokus(berikutnya.kelompok.id, berikutnya.kegiatan.id) },
                     onBuka = { bukaDetail(berikutnya.kelompok.id) }
@@ -115,6 +118,7 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
                         keterangan = baris.item.kelompok.judul,
                         warnaKeterangan = warnaAksen(baris.item.kelompok.indeksWarna),
                         bentrok = baris.bentrok,
+                        risiko = risiko[baris.item.kelompok.id to baris.item.kegiatan.id],
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                     is BarisLini.Acara -> BarisAcara(baris.acara, sekarang) {
@@ -134,12 +138,12 @@ private sealed interface BarisLini {
     val urutan: String
 
     data class Kegiatan(val item: DataTugas.KegiatanTerjadwal, val bentrok: String?) : BarisLini {
-        override val kunci get() = "k--"
+        override val kunci get() = "k-${item.kelompok.id}-${item.kegiatan.id}"
         override val urutan get() = item.kegiatan.waktuJam.ifEmpty { "99:99" }
     }
 
     data class Acara(val acara: AcaraKalender, val awalHari: Long) : BarisLini {
-        override val kunci get() = "a--"
+        override val kunci get() = "a-${acara.idAcara}-${acara.mulai}"
         override val urutan get() = if (acara.seharian) "" else Kalender.jam(maxOf(acara.mulai, awalHari))
     }
 }
@@ -179,7 +183,7 @@ private fun BarisAcara(acara: AcaraKalender, sekarang: Calendar, onBuka: () -> U
                 TitikWarna(Color(acara.warna), 8)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "Kalender · ", style = MaterialTheme.typography.bodySmall,
+                    "Kalender · ${acara.namaKalender}",style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
                 )
             }
@@ -239,7 +243,8 @@ fun CincinProgres(selesai: Int, total: Int, ukuran: Int = 72) {
 
 @Composable
 private fun KartuBerikutnya(
-    item: DataTugas.KegiatanTerjadwal, sekarang: Calendar, onSelesai: () -> Unit, onFokus: () -> Unit, onBuka: () -> Unit
+    item: DataTugas.KegiatanTerjadwal, sekarang: Calendar, risiko: Risiko?,
+    onSelesai: () -> Unit, onFokus: () -> Unit, onBuka: () -> Unit
 ) {
     val status = DataTugas.statusKegiatan(item.kegiatan, sekarang)
     Card(
@@ -262,6 +267,13 @@ private fun KartuBerikutnya(
                 listOf(DataTugas.teksRentangJam(item.kegiatan), item.kelompok.judul).filter { it.isNotEmpty() }.joinToString("  ·  "),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer
             )
+            if (risiko != null && risiko.peluang >= PrediksiRisiko.AMBANG_RAWAN) {
+                Spacer(Modifier.height(8.dp))
+                Label(
+                    "Rawan terlewat · ${risiko.alasan}",
+                    MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f))
             Spacer(Modifier.height(12.dp))

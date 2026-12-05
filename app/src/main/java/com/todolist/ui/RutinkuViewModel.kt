@@ -7,12 +7,16 @@ import androidx.lifecycle.viewModelScope
 import com.todolist.AcaraKalender
 import com.todolist.AksiRutinitas
 import com.todolist.Cadangan
+import com.todolist.DataTugas
+import com.todolist.DatabaseRutinku
 import com.todolist.DataCadangan
 import com.todolist.HasilUrai
 import com.todolist.ItemKegiatan
 import com.todolist.Kalender
 import com.todolist.KelompokTugas
+import com.todolist.PrediksiRisiko
 import com.todolist.RepoRiwayat
+import com.todolist.Risiko
 import com.todolist.Setelan
 import com.todolist.data.RepoRutinitas
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +63,24 @@ class RutinkuViewModel(app: Application) : AndroidViewModel(app) {
     /** idKelompok -> streak hari berturut-turut. */
     val streak: StateFlow<Map<Int, Int>> = daftar.filterNotNull()
         .mapLatest { RepoRiwayat.petaStreak(konteks, it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /**
+     * Risiko terlewat per (idKelompok, idKegiatan) hari ini, dari model di perangkat.
+     * Dihitung ulang saat data berubah atau hari berganti.
+     */
+    val risiko: StateFlow<Map<Pair<Int, Int>, Risiko>> = combine(
+        daftar.filterNotNull(),
+        sekarang.map { DataTugas.kunciTanggal(it) }.distinctUntilChanged()
+    ) { kelompok, _ -> kelompok }
+        .mapLatest { kelompok ->
+            val dari = DataTugas.kunciTanggal(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -90) })
+            val riwayat = DatabaseRutinku.ambil(konteks).riwayatDao().sejak(dari)
+            withContext(Dispatchers.Default) {
+                val hariIni = Calendar.getInstance()
+                PrediksiRisiko.prediksi(riwayat, DataTugas.liniWaktuHariIni(kelompok, hariIni), hariIni).first
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val segarAcara = MutableStateFlow(0)

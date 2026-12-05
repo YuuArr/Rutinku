@@ -14,9 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,15 +43,19 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.todolist.DataTugas
 import com.todolist.DatabaseRutinku
+import com.todolist.InfoModel
+import com.todolist.PrediksiRisiko
 import com.todolist.KegiatanTerlewat
 import com.todolist.RepoRiwayat
 import com.todolist.RingkasanHari
 import com.todolist.data.RekapFokus
 import com.todolist.data.RepoRutinitas
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 data class DataStatistik(
@@ -60,7 +67,9 @@ data class DataStatistik(
     val streakKelompok: List<Pair<String, Int>>,
     val fokus7: List<RekapFokus>,
     val menitFokusHariIni: Int,
-    val adaRiwayat: Boolean
+    val adaRiwayat: Boolean,
+    val saran: List<String>,
+    val infoModel: InfoModel
 )
 
 class StatistikViewModel(app: Application) : AndroidViewModel(app) {
@@ -78,6 +87,14 @@ class StatistikViewModel(app: Application) : AndroidViewModel(app) {
         val deret7 = RepoRiwayat.deretHarian(ringkasan30, kemarin, 7)
         val fokusDao = DatabaseRutinku.ambil(app).fokusDao()
         val dari7 = DataTugas.kunciTanggal(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -6) })
+        val dari90 = DataTugas.kunciTanggal(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -90) })
+        val riwayat90 = dao.sejak(dari90)
+        val rekapFokus30 = fokusDao.rekapSejak(dari30)
+        val (saran, info) = withContext(Dispatchers.Default) {
+            val hariIni = Calendar.getInstance()
+            val info = PrediksiRisiko.prediksi(riwayat90, DataTugas.liniWaktuHariIni(kelompok, hariIni), hariIni).second
+            PrediksiRisiko.saran(riwayat90.filter { it.tanggal >= dari30 }, kelompok, rekapFokus30) to info
+        }
         _data.value = DataStatistik(
             persen7 = RepoRiwayat.persenSelesai(deret7.mapNotNull { it.second }),
             persen30 = RepoRiwayat.persenSelesai(ringkasan30),
@@ -87,12 +104,24 @@ class StatistikViewModel(app: Application) : AndroidViewModel(app) {
             streakKelompok = kelompok.map { it.judul to (streak[it.id] ?: 0) }.sortedByDescending { it.second },
             fokus7 = fokusDao.rekapSejak(dari7),
             menitFokusHariIni = (fokusDao.detikPadaTanggal(DataTugas.kunciTanggal(Calendar.getInstance())) / 60).toInt(),
-            adaRiwayat = ringkasan30.isNotEmpty()
+            adaRiwayat = ringkasan30.isNotEmpty(),
+            saran = saran,
+            infoModel = info
         )
     }
 }
 
 private val NAMA_HARI_SINGKAT = DataTugas.HARI_SEPEKAN.toMap()
+
+/** Keterangan jujur tentang prediksi: data dari mana dan seberapa akurat. */
+private fun teksInfoModel(info: InfoModel): String = buildString {
+    append("Prediksi risiko dihitung di HP dari riwayatmu sendiri (tanpa internet). ")
+    when {
+        !info.aktif -> append("Data belum cukup untuk melatih model (${info.jumlahSampel}/${PrediksiRisiko.MIN_SAMPEL_MODEL}); memakai persentase terlewat terbaru.")
+        info.akurasiUji != null -> append("Model: regresi logistik, ${info.jumlahSampel} sampel, akurasi uji ${info.akurasiUji}% (tebakan dasar ${info.akurasiDasar}%).")
+        else -> append("Model: regresi logistik, ${info.jumlahSampel} sampel; akurasi diukur setelah ${PrediksiRisiko.MIN_SAMPEL_UJI} sampel.")
+    }
+}
 
 @Composable
 fun LayarStatistik(padding: PaddingValues, vm: StatistikViewModel = viewModel()) {
@@ -131,7 +160,7 @@ fun LayarStatistik(padding: PaddingValues, vm: StatistikViewModel = viewModel())
         item {
             KartuBagian("Rencana vs realisasi fokus (7 hari)") {
                 Text(
-                    "Hari ini fokus ",
+                    "Hari ini fokus ${DataTugas.teksDurasi(d.menitFokusHariIni)}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (d.fokus7.isEmpty()) {
@@ -141,6 +170,29 @@ fun LayarStatistik(padding: PaddingValues, vm: StatistikViewModel = viewModel())
                     )
                 }
                 d.fokus7.forEach { BarisRealisasi(it) }
+            }
+        }
+        item {
+            KartuBagian("Saran untukmu") {
+                if (d.saran.isEmpty()) {
+                    Text(
+                        if (d.adaRiwayat) "Belum ada yang perlu diubah. Pertahankan!" else "Saran muncul setelah beberapa hari riwayat terkumpul.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                d.saran.forEach { s ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(
+                            Icons.Outlined.Lightbulb, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(end = 8.dp)
+                        )
+                        Text(s, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Text(
+                    teksInfoModel(d.infoModel),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         item {
@@ -242,7 +294,7 @@ private fun BarisRealisasi(r: RekapFokus) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(r.namaKegiatan, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                persen?.let { "%" } ?: "–", fontWeight = FontWeight.SemiBold,
+                persen?.let { "$it%" } ?: "–", fontWeight = FontWeight.SemiBold,
                 color = if ((persen ?: 0) > 100) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
             )
         }
@@ -253,7 +305,7 @@ private fun BarisRealisasi(r: RekapFokus) {
             drawStopIndicator = {}
         )
         Text(
-            " sesi · rata-rata  dari rencana " +
+            "${r.jumlahSesi} sesi · rata-rata ${DataTugas.teksDurasi(r.rataRataMenit)} dari rencana " +
                 DataTugas.teksDurasi(if (r.jumlahSesi == 0) 0 else r.rencanaMenit / r.jumlahSesi),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )

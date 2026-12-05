@@ -112,12 +112,12 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
         item { JudulSetelan("Ringkasan harian") }
         item {
             BarisSakelar(
-                "Ringkasan pagi", "Pukul %02d:00 â€” rencana kegiatan hari ini".format(Penjadwal.JAM_RINGKASAN_PAGI), ringkasanPagi
+                "Ringkasan pagi", "Pukul %02d:00 — rencana kegiatan hari ini".format(Penjadwal.JAM_RINGKASAN_PAGI), ringkasanPagi
             ) { ringkasanPagi = it; Setelan.aturRingkasan(context, true, it) }
         }
         item {
             BarisSakelar(
-                "Ringkasan malam", "Pukul %02d:00 â€” hasil hari ini".format(Penjadwal.JAM_RINGKASAN_MALAM), ringkasanMalam
+                "Ringkasan malam", "Pukul %02d:00 — hasil hari ini".format(Penjadwal.JAM_RINGKASAN_MALAM), ringkasanMalam
             ) { ringkasanMalam = it; Setelan.aturRingkasan(context, false, it) }
         }
 
@@ -141,7 +141,7 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
         item {
             ListItem(
                 headlineContent = { Text("Notifikasi") },
-                supportingContent = { Text(if (bolehNotif) "Diizinkan" else "Belum diizinkan â€” pengingat tidak akan muncul") },
+                supportingContent = { Text(if (bolehNotif) "Diizinkan" else "Belum diizinkan — pengingat tidak akan muncul") },
                 leadingContent = { Icon(Icons.Outlined.Notifications, null) },
                 trailingContent = {
                     if (!bolehNotif) TextButton(onClick = {
@@ -160,7 +160,7 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
             ListItem(
                 headlineContent = { Text("Alarm tepat waktu") },
                 supportingContent = {
-                    Text(if (alarmPresisi) "Diizinkan" else "Belum diizinkan â€” pengingat bisa terlambat beberapa menit")
+                    Text(if (alarmPresisi) "Diizinkan" else "Belum diizinkan — pengingat bisa terlambat beberapa menit")
                 },
                 leadingContent = { Icon(Icons.Outlined.Alarm, null) },
                 trailingContent = {
@@ -197,7 +197,7 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
         item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
         item {
             Text(
-                "Rutinku Â· data tersimpan hanya di perangkat ini",
+                "Rutinku · data tersimpan hanya di perangkat ini",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )

@@ -255,7 +255,9 @@ class BuatKelompokActivity : AppCompatActivity() {
             if (kelompokLama != null) DataTugas.batalkanAlarmKelompok(this, kelompokLama)
             DataTugas.daftarKelompok.removeAll { it.id == idKelompokEdit }
 
-            val langsungAktif = hariDipilih.isEmpty()
+            // Aktif sekarang bila tanpa jadwal, atau bila hari ini termasuk hari jadwalnya
+            val hariIni = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+            val langsungAktif = hariDipilih.isEmpty() || hariDipilih.contains(hariIni)
             val pakaiNotif = switchTampilNotifikasi.isChecked
 
             val kelompokBaru = KelompokTugas(

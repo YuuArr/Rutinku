@@ -35,6 +35,10 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets {
+        // Skema Room dipakai MigrationTestHelper di instrumented test
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
+    }
 }
 
 ksp {
@@ -67,4 +71,5 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.room.testing)
 }

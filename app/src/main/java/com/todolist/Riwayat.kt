@@ -2,13 +2,10 @@ package com.todolist
 
 import android.content.Context
 import androidx.room.Dao
-import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Room
-import androidx.room.RoomDatabase
 import java.util.Calendar
 import java.util.concurrent.Executors
 
@@ -58,22 +55,6 @@ interface RiwayatDao {
 
     @Query("DELETE FROM riwayat_kegiatan")
     fun hapusSemua()
-}
-
-@Database(entities = [RiwayatKegiatan::class], version = 1, exportSchema = true)
-abstract class DatabaseRutinku : RoomDatabase() {
-    abstract fun riwayatDao(): RiwayatDao
-
-    companion object {
-        @Volatile private var instance: DatabaseRutinku? = null
-
-        fun ambil(context: Context): DatabaseRutinku =
-            instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext, DatabaseRutinku::class.java, "rutinku.db"
-                ).build().also { instance = it }
-            }
-    }
 }
 
 object RepoRiwayat {

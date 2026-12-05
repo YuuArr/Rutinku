@@ -17,6 +17,23 @@ class RiwayatTest {
     }
 
     @Test
+    fun deretHarian_mengisiHariKosong() {
+        val akhir = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 5, 12, 0, 0) }
+        val data = listOf(RingkasanHari("2026-12-03", 2, 4), RingkasanHari("2026-12-05", 3, 3))
+
+        val deret = RepoRiwayat.deretHarian(data, akhir, 3)
+
+        assertEquals(listOf("2026-12-03", "2026-12-04", "2026-12-05"), deret.map { DataTugas.kunciTanggal(it.first) })
+        assertEquals(listOf(2, null, 3), deret.map { it.second?.selesai })
+    }
+
+    @Test
+    fun persenSelesai_gabunganBeberapaHari() {
+        assertEquals(null, RepoRiwayat.persenSelesai(emptyList()))
+        assertEquals(71, RepoRiwayat.persenSelesai(listOf(RingkasanHari("a", 2, 4), RingkasanHari("b", 3, 3))))
+    }
+
+    @Test
     fun snapshot_hanyaKelompokAktif_danLewatiKegiatanYangDitunda() {
         val ditundaHariItu = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 4, 20, 0, 0) }.timeInMillis
         val aktif = KelompokTugas(

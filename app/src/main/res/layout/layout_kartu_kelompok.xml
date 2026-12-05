@@ -50,6 +50,17 @@
                     android:text="5 Kegiatan"
                     android:textColor="#333333"
                     android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/teksStreakKartu"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="🔥 3 hari berturut-turut"
+                    android:textColor="#333333"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Kanan: Lencana "X Selesai" & Baris Ikon Lonceng + Sakelar Switch -->

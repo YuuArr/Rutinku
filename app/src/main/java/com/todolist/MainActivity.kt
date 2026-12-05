@@ -24,6 +24,10 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -48,6 +52,9 @@ class MainActivity : AppCompatActivity() {
         // Tema diterapkan di AplikasiTugas; tombol ini berputar: Ikuti sistem -> Terang -> Gelap
         val tombolTema = findViewById<ImageButton>(R.id.tombolTema)
         tombolTema.contentDescription = TemaAplikasi.nama(TemaAplikasi.ambil(this))
+        findViewById<ImageButton>(R.id.tombolStatistik).setOnClickListener {
+            startActivity(Intent(this, StatistikActivity::class.java))
+        }
         tombolTema.setOnClickListener {
             val namaTema = TemaAplikasi.pilihBerikutnya(this)
             Pesan.tampil(this, namaTema)
@@ -96,9 +103,35 @@ class MainActivity : AppCompatActivity() {
         perbaruiTemaTombolTambah()
         // Kejar reset harian yang terlewat (mis. HP mati saat pukul 00:00)
         val riwayat = DataTugas.jalankanResetHarianBilaPerlu(this, dariAlarmTengahMalam = false)
-        RepoRiwayat.simpanLatar(this, riwayat)
         DataTugas.muatData(this)
         renderKelompokDiLayar()
+        // Streak dihitung dari database setelah riwayat terbaru tersimpan
+        RepoRiwayat.simpanLatar(this, riwayat) { runOnUiThread { muatStreak() } }
+    }
+
+    // idKelompok -> jumlah hari berturut-turut semua kegiatan selesai
+    private var petaStreak: Map<Int, Int> = emptyMap()
+
+    private fun muatStreak() {
+        if (isDestroyed) return
+        val kelompok = DataTugas.daftarKelompok.toList()
+        lifecycleScope.launch {
+            petaStreak = withContext(Dispatchers.IO) { RepoRiwayat.petaStreak(this@MainActivity, kelompok) }
+            perbaruiTeksStreak()
+        }
+    }
+
+    /** Memperbarui label streak di kartu yang sudah tampil tanpa menggambar ulang seluruh daftar. */
+    private fun perbaruiTeksStreak() {
+        val wadah = findViewById<LinearLayout>(R.id.wadahDaftarTugasApp)
+        for (i in 0 until wadah.childCount) {
+            val kartu = wadah.getChildAt(i)
+            val id = kartu.tag as? Int ?: continue
+            val teks = kartu.findViewById<TextView>(R.id.teksStreakKartu) ?: continue
+            val streak = petaStreak[id] ?: 0
+            teks.visibility = if (streak > 0) View.VISIBLE else View.GONE
+            teks.text = "🔥 $streak hari berturut-turut"
+        }
     }
 
     private fun tampilkanPesan(pesan: String) = Pesan.tampil(this, pesan)
@@ -329,6 +362,12 @@ class MainActivity : AppCompatActivity() {
             teksJudul.text = kelompok.judul
             teksInfo.text = "$totalKegiatan Kegiatan"
             teksBadge.text = "$jumlahSelesai Selesai"
+
+            val teksStreak = viewKartu.findViewById<TextView>(R.id.teksStreakKartu)
+            teksStreak.setTextColor(warnaSubTeks)
+            val streak = petaStreak[kelompok.id] ?: 0
+            teksStreak.visibility = if (streak > 0) View.VISIBLE else View.GONE
+            teksStreak.text = "🔥 $streak hari berturut-turut"
 
             // Ikon Lonceng Kecil: mengatur tampil/tidaknya di panel notifikasi
             btnLonceng.setColorFilter(warnaTeks)

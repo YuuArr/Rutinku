@@ -613,7 +613,7 @@ object DataTugas {
     const val AKSI_TENGAH_MALAM = "com.todolist.AKSI_TENGAH_MALAM"
     private const val KUNCI_TANGGAL_RESET = "TANGGAL_RESET_TERAKHIR"
 
-    private fun kunciTanggal(kalender: Calendar): String =
+    fun kunciTanggal(kalender: Calendar): String =
         String.format(
             Locale.ROOT, "%04d-%02d-%02d",
             kalender.get(Calendar.YEAR), kalender.get(Calendar.MONTH) + 1, kalender.get(Calendar.DAY_OF_MONTH)

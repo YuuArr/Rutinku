@@ -70,6 +70,7 @@
             </intent-filter>
         </receiver>
         <activity android:name=".DetailKelompokActivity" android:exported="false" />
+        <activity android:name=".StatistikActivity" android:exported="false" />
 
     </application>
 

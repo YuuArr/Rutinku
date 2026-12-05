@@ -9,6 +9,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import java.util.Calendar
 import java.util.concurrent.Executors
 
 /** Hasil satu kegiatan pada satu tanggal. Dicatat saat reset harian, sebelum status dihapus. */
@@ -101,6 +102,25 @@ object RepoRiwayat {
     fun hitungStreak(tuntasTerbaruDulu: List<Boolean>, tuntasHariIni: Boolean): Int {
         val berturut = tuntasTerbaruDulu.takeWhile { it }.size
         return berturut + if (tuntasHariIni) 1 else 0
+    }
+
+    /**
+     * Deret [jumlahHari] hari berakhir di [hariTerakhir] (urut lama -> baru).
+     * Hari tanpa catatan bernilai null agar grafik tetap menampilkan celahnya.
+     */
+    fun deretHarian(ringkasan: List<RingkasanHari>, hariTerakhir: Calendar, jumlahHari: Int): List<Pair<Calendar, RingkasanHari?>> {
+        val peta = ringkasan.associateBy { it.tanggal }
+        return (jumlahHari - 1 downTo 0).map { mundur ->
+            val hari = (hariTerakhir.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -mundur) }
+            hari to peta[DataTugas.kunciTanggal(hari)]
+        }
+    }
+
+    /** Persentase selesai dari sekumpulan ringkasan harian, atau null bila belum ada data. */
+    fun persenSelesai(ringkasan: List<RingkasanHari>): Int? {
+        val total = ringkasan.sumOf { it.total }
+        if (total == 0) return null
+        return ringkasan.sumOf { it.selesai } * 100 / total
     }
 
     /** Peta idKelompok -> streak, dari data riwayat dan status hari ini. */

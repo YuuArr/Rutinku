@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/latar_aplikasi"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="20dp"
+        android:paddingBottom="32dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Statistik"
+            android:textColor="@color/teks_utama"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="18dp"
+            android:text="Riwayat dicatat setiap pergantian hari"
+            android:textColor="@color/teks_sekunder"
+            android:textSize="13sp" />
+
+        <!-- Tiga angka ringkas -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="18dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/kartuStreakTerbaik"
+                style="@style/KartuAngkaStatistik"
+                android:layout_marginEnd="6dp"
+                app:cardBackgroundColor="#FFF176">
+
+                <LinearLayout style="@style/IsiKartuAngkaStatistik">
+
+                    <TextView
+                        android:id="@+id/angkaStreakTerbaik"
+                        style="@style/AngkaStatistik"
+                        android:text="0" />
+
+                    <TextView
+                        android:id="@+id/labelStreakTerbaik"
+                        style="@style/LabelStatistik"
+                        android:text="🔥 Streak terbaik" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/kartuPersen7"
+                style="@style/KartuAngkaStatistik"
+                android:layout_marginHorizontal="3dp"
+                app:cardBackgroundColor="#C5EFE0">
+
+                <LinearLayout style="@style/IsiKartuAngkaStatistik">
+
+                    <TextView
+                        android:id="@+id/angkaPersen7"
+                        style="@style/AngkaStatistik"
+                        android:text="-" />
+
+                    <TextView
+                        android:id="@+id/labelPersen7"
+                        style="@style/LabelStatistik"
+                        android:text="Selesai 7 hari" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/kartuPersen30"
+                style="@style/KartuAngkaStatistik"
+                android:layout_marginStart="6dp"
+                app:cardBackgroundColor="#B5C9FF">
+
+                <LinearLayout style="@style/IsiKartuAngkaStatistik">
+
+                    <TextView
+                        android:id="@+id/angkaPersen30"
+                        style="@style/AngkaStatistik"
+                        android:text="-" />
+
+                    <TextView
+                        android:id="@+id/labelPersen30"
+                        style="@style/LabelStatistik"
+                        android:text="Selesai 30 hari" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <TextView
+            style="@style/JudulBagianStatistik"
+            android:text="7 hari terakhir" />
+
+        <com.todolist.GrafikBatang
+            android:id="@+id/grafik7Hari"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="18dp" />
+
+        <TextView
+            style="@style/JudulBagianStatistik"
+            android:text="Streak per kelompok" />
+
+        <LinearLayout
+            android:id="@+id/wadahStreakKelompok"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="18dp"
+            android:orientation="vertical" />
+
+        <TextView
+            style="@style/JudulBagianStatistik"
+            android:text="Paling sering terlewat (30 hari)" />
+
+        <LinearLayout
+            android:id="@+id/wadahSeringTerlewat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+</ScrollView>

@@ -36,11 +36,6 @@ class SinyalSelesaiReceiver : BroadcastReceiver() {
                             val kegiatan = kelompok.daftarKegiatan.find { it.id == idKegiatan }
                             kegiatan?.selesai = true
 
-                            if (kelompok.daftarKegiatan.all { it.selesai || it.tidakSelesai }) {
-                                kelompok.isNotifAktif = false
-                                kelompok.waktuKadaluarsa = null
-                            }
-
                             DataTugas.simpanData(context)
                             DataTugas.tampilkanNotifikasiKelompok(context, idKelompok)
 

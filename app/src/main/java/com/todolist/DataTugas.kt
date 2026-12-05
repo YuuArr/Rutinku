@@ -325,11 +325,9 @@ object DataTugas {
 
         val kegiatanAktif = kelompok.daftarKegiatan.filter { !it.selesai && !it.tidakSelesai }
 
+        // Semua kegiatan hari ini beres (atau kelompok nonaktif): sembunyikan notifikasi saja.
+        // Kelompok tetap aktif agar di-reset lagi pada hari berikutnya.
         if (kegiatanAktif.isEmpty() || !kelompok.isNotifAktif) {
-            if (kegiatanAktif.isEmpty() && kelompok.isNotifAktif) {
-                kelompok.isNotifAktif = false
-                simpanData(context)
-            }
             notificationManager.cancel(idKelompok)
             return
         }
@@ -552,6 +550,18 @@ object DataTugas {
                 batalkanAlarmKelompok(context, kelompok)
                 NotificationManagerCompat.from(context).cancel(kelompok.id)
                 adaPerubahan = true
+            } else if (kelompok.hariPengulangan.isEmpty() && kelompok.isNotifAktif) {
+                // Kelompok "masa aktif N hari" / permanen: mulai hari baru selama masih berlaku
+                // (yang masa aktifnya habis sudah dinonaktifkan oleh cekSemuaMasaAktif saat muatData)
+                for (keg in kelompok.daftarKegiatan) {
+                    keg.selesai = false
+                    keg.tidakSelesai = false
+                }
+                adaPerubahan = true
+                tampilkanNotifikasiKelompok(context, kelompok.id)
+                for (kegiatan in kelompok.daftarKegiatan) {
+                    aturAlarmKegiatan(context, kelompok.id, kegiatan)
+                }
             }
         }
 

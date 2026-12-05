@@ -15,7 +15,6 @@ import android.widget.RelativeLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.google.android.material.card.MaterialCardView
 import java.util.Calendar
@@ -303,15 +302,9 @@ class DetailKelompokActivity : AppCompatActivity() {
                     kegiatan.tidakSelesai = false
                 }
 
-                if (kelompok.daftarKegiatan.all { it.selesai || it.tidakSelesai }) {
-                    kelompok.isNotifAktif = false
-                    kelompok.waktuKadaluarsa = null
-                    NotificationManagerCompat.from(this).cancel(kelompok.id)
-                } else if (kelompok.isNotifAktif) {
-                    DataTugas.tampilkanNotifikasiKelompok(this, kelompok.id)
-                }
-
                 DataTugas.simpanData(this)
+                // Notifikasi otomatis disembunyikan bila semua kegiatan sudah beres
+                DataTugas.tampilkanNotifikasiKelompok(this, kelompok.id)
                 tampilkanDetail()
             }
 

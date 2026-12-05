@@ -249,15 +249,9 @@ class WidgetTugasProvider : AppWidgetProvider() {
                         kegiatan.selesai = !kegiatan.selesai
                         if (kegiatan.selesai) kegiatan.tidakSelesai = false
 
-                        if (kelompok.daftarKegiatan.all { it.selesai || it.tidakSelesai }) {
-                            kelompok.isNotifAktif = false
-                            kelompok.waktuKadaluarsa = null
-                            androidx.core.app.NotificationManagerCompat.from(context).cancel(kelompok.id)
-                        } else if (kelompok.isNotifAktif) {
-                            DataTugas.tampilkanNotifikasiKelompok(context, kelompok.id)
-                        }
-
                         DataTugas.simpanData(context)
+                        // Notifikasi otomatis disembunyikan bila semua kegiatan sudah beres
+                        DataTugas.tampilkanNotifikasiKelompok(context, kelompok.id)
 
                         val intentUpdateDetail = Intent("com.todolist.UPDATE_DETAIL").apply {
                             putExtra("ID_KELOMPOK", idKelompok)

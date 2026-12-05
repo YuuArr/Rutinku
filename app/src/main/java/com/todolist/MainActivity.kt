@@ -132,6 +132,8 @@ class MainActivity : AppCompatActivity() {
         DataTugas.terapkanWarnaSistemBar(this)
         perbaruiSapaan()
         perbaruiTemaTombolTambah()
+        // Kejar reset harian yang terlewat (mis. HP mati saat pukul 00:00)
+        DataTugas.jalankanResetHarianBilaPerlu(this, dariAlarmTengahMalam = false)
         DataTugas.muatData(this)
         renderKelompokDiLayar()
     }

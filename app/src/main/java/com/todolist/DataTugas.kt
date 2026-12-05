@@ -25,6 +25,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonParseException
 import com.google.gson.reflect.TypeToken
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.abs
 
 data class ItemKegiatan(
@@ -501,8 +502,80 @@ object DataTugas {
         }
     }
 
+    const val AKSI_TENGAH_MALAM = "com.todolist.AKSI_TENGAH_MALAM"
+    private const val KUNCI_TANGGAL_RESET = "TANGGAL_RESET_TERAKHIR"
+
+    private fun kunciTanggal(kalender: Calendar): String =
+        String.format(
+            Locale.ROOT, "%04d-%02d-%02d",
+            kalender.get(Calendar.YEAR), kalender.get(Calendar.MONTH) + 1, kalender.get(Calendar.DAY_OF_MONTH)
+        )
+
+    /**
+     * Reset harian kelompok berjadwal, maksimal sekali per tanggal.
+     * Dipanggil dari alarm tengah malam, saat HP menyala ulang, dan saat aplikasi dibuka,
+     * sehingga restart HP tidak menghapus progres, tetapi reset yang terlewat (HP mati
+     * saat 00:00) tetap dijalankan.
+     */
+    fun jalankanResetHarianBilaPerlu(context: Context, dariAlarmTengahMalam: Boolean) {
+        val prefs = context.getSharedPreferences("TugasPrefs", Context.MODE_PRIVATE)
+        val tanggalHariIni = kunciTanggal(Calendar.getInstance())
+        val tanggalTerakhir = prefs.getString(KUNCI_TANGGAL_RESET, null)
+        if (tanggalTerakhir == tanggalHariIni) return
+        if (tanggalTerakhir == null && !dariAlarmTengahMalam) {
+            // Pertama kali setelah update: anggap hari ini sudah di-reset agar progres tidak hilang
+            prefs.edit().putString(KUNCI_TANGGAL_RESET, tanggalHariIni).apply()
+            return
+        }
+
+        muatData(context)
+        val hariIni = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+        var adaPerubahan = false
+
+        for (kelompok in daftarKelompok) {
+            if (kelompok.hariPengulangan.contains(hariIni)) {
+                // Reset status kegiatan untuk hari baru & aktifkan notifikasi
+                for (keg in kelompok.daftarKegiatan) {
+                    keg.selesai = false
+                    keg.tidakSelesai = false
+                }
+                kelompok.isNotifAktif = true
+                adaPerubahan = true
+
+                tampilkanNotifikasiKelompok(context, kelompok.id)
+                for (kegiatan in kelompok.daftarKegiatan) {
+                    aturAlarmKegiatan(context, kelompok.id, kegiatan)
+                }
+            } else if (kelompok.hariPengulangan.isNotEmpty() && kelompok.isNotifAktif) {
+                // Matikan kelompok terjadwal yang bukan jadwal hari ini
+                kelompok.isNotifAktif = false
+                batalkanAlarmKelompok(context, kelompok)
+                NotificationManagerCompat.from(context).cancel(kelompok.id)
+                adaPerubahan = true
+            }
+        }
+
+        prefs.edit().putString(KUNCI_TANGGAL_RESET, tanggalHariIni).apply()
+        if (adaPerubahan) simpanData(context)
+    }
+
+    /** Menampilkan ulang notifikasi & memasang ulang alarm kelompok aktif (mis. setelah HP restart). */
+    fun pulihkanNotifikasiDanAlarm(context: Context) {
+        muatData(context)
+        for (kelompok in daftarKelompok.filter { it.isNotifAktif }) {
+            tampilkanNotifikasiKelompok(context, kelompok.id)
+            for (kegiatan in kelompok.daftarKegiatan) {
+                if (!kegiatan.selesai && !kegiatan.tidakSelesai) {
+                    aturAlarmKegiatan(context, kelompok.id, kegiatan)
+                }
+            }
+        }
+    }
+
     fun jadwalkanPengecekanTengahMalam(context: Context) {
-        val intent = Intent(context, JadwalHarianReceiver::class.java)
+        val intent = Intent(context, JadwalHarianReceiver::class.java).apply {
+            action = AKSI_TENGAH_MALAM
+        }
         val pendingIntent = PendingIntent.getBroadcast(
             context, 99999, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

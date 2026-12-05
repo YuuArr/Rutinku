@@ -3,43 +3,27 @@ package com.todolist
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import java.util.Calendar
 
 class JadwalHarianReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        DataTugas.muatData(context)
-
-        val hariIni = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
-        var adaPerubahan = false
-
-        for (kelompok in DataTugas.daftarKelompok) {
-            if (kelompok.hariPengulangan.contains(hariIni)) {
-                // Reset status kegiatan untuk hari baru & aktifkan notifikasi
-                for (keg in kelompok.daftarKegiatan) {
-                    keg.selesai = false
-                    keg.tidakSelesai = false
-                }
-                kelompok.isNotifAktif = true
-                adaPerubahan = true
-
-                DataTugas.tampilkanNotifikasiKelompok(context, kelompok.id)
-                for (kegiatan in kelompok.daftarKegiatan) {
-                    DataTugas.aturAlarmKegiatan(context, kelompok.id, kegiatan)
-                }
-            } else if (kelompok.hariPengulangan.isNotEmpty() && kelompok.isNotifAktif) {
-                // Matikan kelompok terjadwal yang bukan jadwal hari ini
-                kelompok.isNotifAktif = false
-                DataTugas.batalkanAlarmKelompok(context, kelompok)
-                androidx.core.app.NotificationManagerCompat.from(context).cancel(kelompok.id)
-                adaPerubahan = true
+        when (intent.action) {
+            // Alarm 00:00 (action null = alarm yang dipasang versi lama aplikasi)
+            DataTugas.AKSI_TENGAH_MALAM, null -> {
+                DataTugas.jalankanResetHarianBilaPerlu(context, dariAlarmTengahMalam = true)
             }
+            // HP menyala ulang / aplikasi diperbarui / jam atau zona waktu diubah:
+            // jangan reset progres, cukup kejar reset yang terlewat lalu pulihkan notifikasi & alarm
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                DataTugas.jalankanResetHarianBilaPerlu(context, dariAlarmTengahMalam = false)
+                DataTugas.pulihkanNotifikasiDanAlarm(context)
+            }
+            else -> return
         }
 
-        if (adaPerubahan) {
-            DataTugas.simpanData(context)
-        }
-
-        // Jadwalkan kembali pengecekan untuk pukul 00:00 besok
+        // Jadwalkan kembali pengecekan untuk pukul 00:00 berikutnya
         DataTugas.jadwalkanPengecekanTengahMalam(context)
     }
 }

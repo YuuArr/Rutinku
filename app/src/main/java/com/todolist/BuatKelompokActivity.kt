@@ -245,6 +245,11 @@ class BuatKelompokActivity : AppCompatActivity() {
             val idKelompokBaru = if (idKelompokEdit != -1) idKelompokEdit else System.currentTimeMillis().toInt()
 
             val kelompokLama = DataTugas.daftarKelompok.find { it.id == idKelompokEdit }
+
+            // Pertahankan status kegiatan yang tidak diubah (nama & jam sama) saat mengedit
+            if (kelompokLama != null) {
+                DataTugas.salinStatusKegiatan(kelompokLama.daftarKegiatan, listKegiatanTerurut)
+            }
             val warnaTerpilih = if (kelompokLama != null && kelompokLama.indeksWarna != -1) {
                 kelompokLama.indeksWarna
             } else {

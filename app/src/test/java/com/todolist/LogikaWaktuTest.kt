@@ -45,6 +45,23 @@ class LogikaWaktuTest {
     }
 
     @Test
+    fun salinStatus_hanyaUntukKegiatanYangSama() {
+        val lama = listOf(
+            ItemKegiatan(1, "Mandi", "05:00", selesai = true),
+            ItemKegiatan(2, "Sarapan", "06:00", tidakSelesai = true)
+        )
+        val baru = listOf(
+            ItemKegiatan(1, " mandi ", "05:00"),  // sama (beda spasi/huruf besar)
+            ItemKegiatan(2, "Sarapan", "06:30")   // jam diubah: status tidak disalin
+        )
+
+        DataTugas.salinStatusKegiatan(lama, baru)
+
+        assertTrue(baru[0].selesai)
+        assertFalse(baru[1].tidakSelesai)
+    }
+
+    @Test
     fun kegiatanDibuatSetelahJamnya_ditundaSampaiBesok() {
         val kelompok = KelompokTugas(
             id = 1, judul = "Pagi",

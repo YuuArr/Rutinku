@@ -303,6 +303,7 @@ object DataTugas {
     ): List<ItemKegiatan> {
         val ditunda = mutableListOf<ItemKegiatan>()
         for (kegiatan in kelompok.daftarKegiatan) {
+            if (kegiatan.selesai || kegiatan.tidakSelesai) continue
             val batas = hitungBatasWaktu(kegiatan, sekarang) ?: continue
             if (sekarang.after(batas)) {
                 kegiatan.berlakuMulai = sekarang.timeInMillis
@@ -310,6 +311,20 @@ object DataTugas {
             }
         }
         return ditunda
+    }
+
+    /** Menyalin status selesai/terlewat dari kegiatan lama ke kegiatan baru yang nama & jamnya sama. */
+    fun salinStatusKegiatan(lama: List<ItemKegiatan>, baru: List<ItemKegiatan>) {
+        // Data lama bisa menyimpan awalan "[jam] " di teks: buang agar tetap cocok
+        fun kunci(k: ItemKegiatan) =
+            k.teks.replace(Regex("^\\[.*?\\]\\s*"), "").trim().lowercase(Locale.ROOT) + "|" + k.waktuJam
+        val petaLama = lama.associateBy { kunci(it) }
+        for (keg in baru) {
+            val asal = petaLama[kunci(keg)] ?: continue
+            keg.selesai = asal.selesai
+            keg.tidakSelesai = asal.tidakSelesai
+            keg.berlakuMulai = asal.berlakuMulai
+        }
     }
 
     fun pesanKegiatanDitunda(ditunda: List<ItemKegiatan>): String {

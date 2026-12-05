@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Mode fokus: menyalakan Jangan Ganggu (pengguna tetap harus memberi akses di Pengaturan) -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Opsional: menampilkan acara kalender di Hari ini (hanya dibaca, diminta saat diaktifkan) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <application
         android:name=".AplikasiTugas"
         android:allowBackup="true"

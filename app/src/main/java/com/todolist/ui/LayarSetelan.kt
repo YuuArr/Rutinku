@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.todolist.DataTugas
+import com.todolist.Kalender
 import com.todolist.Notifikasi
 import com.todolist.Penjadwal
 import com.todolist.Setelan
@@ -66,6 +67,12 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
     val alarmPresisi = remember(cekUlang) { Penjadwal.bisaAlarmPresisi(context) }
 
     val mintaIzinNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cekUlang++ }
+    val kalenderAktif by Setelan.kalender(context).collectAsStateWithLifecycle()
+    val bolehKalender = remember(cekUlang) { Kalender.bolehBaca(context) }
+    val mintaIzinKalender = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { diberi ->
+        cekUlang++
+        Setelan.aturKalender(context, diberi)
+    }
     val peluncurEkspor = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.ekspor(uri)
     }
@@ -112,6 +119,22 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
             BarisSakelar(
                 "Ringkasan malam", "Pukul %02d:00 â€” hasil hari ini".format(Penjadwal.JAM_RINGKASAN_MALAM), ringkasanMalam
             ) { ringkasanMalam = it; Setelan.aturRingkasan(context, false, it) }
+        }
+
+        item { JudulSetelan("Kalender") }
+        item {
+            BarisSakelar(
+                "Tampilkan acara kalender",
+                when {
+                    kalenderAktif && !bolehKalender -> "Izin kalender dicabut — ketuk untuk mengizinkan lagi"
+                    else -> "Acara hari ini ikut tampil di lini waktu & bentrok jadwal ditandai. Hanya dibaca, tidak disalin."
+                },
+                kalenderAktif && bolehKalender
+            ) { aktif ->
+                if (!aktif) Setelan.aturKalender(context, false)
+                else if (Kalender.bolehBaca(context)) Setelan.aturKalender(context, true)
+                else mintaIzinKalender.launch(Manifest.permission.READ_CALENDAR)
+            }
         }
 
         item { JudulSetelan("Izin") }

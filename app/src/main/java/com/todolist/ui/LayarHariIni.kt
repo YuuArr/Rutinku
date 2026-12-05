@@ -1,5 +1,7 @@
 package com.todolist.ui
 
+import android.content.ActivityNotFoundException
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -34,11 +37,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.todolist.AcaraKalender
 import com.todolist.DataTugas
+import com.todolist.Kalender
 import com.todolist.DataTugas.StatusKegiatan
 import com.todolist.Fokus
 import com.todolist.KeadaanFokus
@@ -52,7 +58,9 @@ import java.util.Locale
 fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (Int, Int) -> Unit, padding: PaddingValues) {
     val daftar by vm.daftar.collectAsStateWithLifecycle()
     val sekarang by vm.sekarang.collectAsStateWithLifecycle()
-    val fokus by Fokus.keadaan(LocalContext.current).collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val fokus by Fokus.keadaan(context).collectAsStateWithLifecycle()
+    val acara by vm.acara.collectAsStateWithLifecycle()
     val semua = daftar
     if (semua == null) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -61,6 +69,7 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
     val lini = remember(semua, sekarang) { DataTugas.liniWaktuHariIni(semua, sekarang) }
     val berikutnya = remember(lini, sekarang) { DataTugas.kegiatanBerikutnya(lini, sekarang) }
     val selesai = lini.count { it.kegiatan.selesai }
+    val gabungan = remember(lini, acara, sekarang) { gabungLini(lini, acara, sekarang) }
 
     LazyColumn(
         contentPadding = PaddingValues(
@@ -81,11 +90,11 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
                 )
             }
         }
-        if (lini.isEmpty()) {
+        if (lini.isEmpty() && acara.isEmpty()) {
             item {
                 KeadaanKosong(
                     if (semua.isEmpty()) "Belum ada rutinitas" else "Hari ini kosong",
-                    if (semua.isEmpty()) "Buat rutinitas pertama di tab Rutinitas."
+                    if (semua.isEmpty()) "Buat rutinitas pertama di tab Rutinitas, atau ketik di kolom tambah cepat."
                     else "Tidak ada kegiatan terjadwal untuk hari ini."
                 )
             }
@@ -97,17 +106,88 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
                     modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp)
                 )
             }
-            items(lini, key = { "${it.kelompok.id}-${it.kegiatan.id}" }) { item ->
-                BarisKegiatan(
-                    kegiatan = item.kegiatan,
-                    status = DataTugas.statusKegiatan(item.kegiatan, sekarang),
-                    onCentang = { vm.tandai(item.kelompok.id, item.kegiatan.id, it) },
-                    keterangan = item.kelompok.judul,
-                    warnaKeterangan = warnaAksen(item.kelompok.indeksWarna),
-                    modifier = Modifier.padding(horizontal = 4.dp)
+            items(gabungan, key = { it.kunci }) { baris ->
+                when (baris) {
+                    is BarisLini.Kegiatan -> BarisKegiatan(
+                        kegiatan = baris.item.kegiatan,
+                        status = DataTugas.statusKegiatan(baris.item.kegiatan, sekarang),
+                        onCentang = { vm.tandai(baris.item.kelompok.id, baris.item.kegiatan.id, it) },
+                        keterangan = baris.item.kelompok.judul,
+                        warnaKeterangan = warnaAksen(baris.item.kelompok.indeksWarna),
+                        bentrok = baris.bentrok,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    is BarisLini.Acara -> BarisAcara(baris.acara, sekarang) {
+                        try {
+                            context.startActivity(Kalender.intentBuka(baris.acara))
+                        } catch (_: ActivityNotFoundException) { }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Baris lini waktu Hari ini: kegiatan rutinitas atau acara kalender. */
+private sealed interface BarisLini {
+    val kunci: String
+    val urutan: String
+
+    data class Kegiatan(val item: DataTugas.KegiatanTerjadwal, val bentrok: String?) : BarisLini {
+        override val kunci get() = "k--"
+        override val urutan get() = item.kegiatan.waktuJam.ifEmpty { "99:99" }
+    }
+
+    data class Acara(val acara: AcaraKalender, val awalHari: Long) : BarisLini {
+        override val kunci get() = "a--"
+        override val urutan get() = if (acara.seharian) "" else Kalender.jam(maxOf(acara.mulai, awalHari))
+    }
+}
+
+private fun gabungLini(lini: List<DataTugas.KegiatanTerjadwal>, acara: List<AcaraKalender>, sekarang: Calendar): List<BarisLini> {
+    val awalHari = (sekarang.clone() as Calendar).apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    return (lini.map { BarisLini.Kegiatan(it, Kalender.cariBentrok(it.kegiatan, acara, sekarang)?.judul) } +
+        acara.map { BarisLini.Acara(it, awalHari) }).sortedBy { it.urutan }
+}
+
+@Composable
+private fun BarisAcara(acara: AcaraKalender, sekarang: Calendar, onBuka: () -> Unit) {
+    val lewat = !acara.seharian && acara.selesai < sekarang.timeInMillis
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onBuka).padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.width(52.dp)) {
+            Text(
+                if (acara.seharian) "Seharian" else Kalender.jam(acara.mulai),
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (!acara.seharian) Text(
+                Kalender.jam(acara.selesai), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                acara.judul, style = MaterialTheme.typography.bodyLarge, maxLines = 2,
+                color = if (lewat) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TitikWarna(Color(acara.warna), 8)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Kalender · ", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
                 )
             }
         }
+        Icon(
+            Icons.Outlined.Event, contentDescription = "Acara kalender", tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, end = 12.dp)
+        )
     }
 }
 

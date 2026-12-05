@@ -79,7 +79,8 @@ fun BarisKegiatan(
     keterangan: String? = null,
     warnaKeterangan: Color? = null,
     tampilCatatan: Boolean = false,
-    onFokus: (() -> Unit)? = null
+    onFokus: (() -> Unit)? = null,
+    bentrok: String? = null
 ) {
     val selesai = status == StatusKegiatan.SELESAI
     val bisaDicentang = status != StatusKegiatan.DITUNDA
@@ -113,7 +114,7 @@ fun BarisKegiatan(
                 color = if (selesai) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 maxLines = 2, overflow = TextOverflow.Ellipsis
             )
-            if (keterangan != null || status != StatusKegiatan.MENUNGGU && status != StatusKegiatan.SELESAI) {
+            if (keterangan != null || bentrok != null || status != StatusKegiatan.MENUNGGU && status != StatusKegiatan.SELESAI) {
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (keterangan != null) {
@@ -125,6 +126,9 @@ fun BarisKegiatan(
                         )
                     }
                     LabelStatus(status)
+                    if (bentrok != null && status != StatusKegiatan.SELESAI) {
+                        Label("Bentrok: $bentrok", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                    }
                 }
             }
             if (tampilCatatan && kegiatan.catatan.isNotBlank()) {

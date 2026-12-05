@@ -4,13 +4,16 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.todolist.AcaraKalender
 import com.todolist.AksiRutinitas
 import com.todolist.Cadangan
 import com.todolist.DataCadangan
 import com.todolist.HasilUrai
 import com.todolist.ItemKegiatan
+import com.todolist.Kalender
 import com.todolist.KelompokTugas
 import com.todolist.RepoRiwayat
+import com.todolist.Setelan
 import com.todolist.data.RepoRutinitas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +25,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapLatest
@@ -55,6 +61,18 @@ class RutinkuViewModel(app: Application) : AndroidViewModel(app) {
         .mapLatest { RepoRiwayat.petaStreak(konteks, it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    private val segarAcara = MutableStateFlow(0)
+
+    /** Acara kalender hari ini (kosong bila fitur dimatikan / izin tidak ada). Dibaca ulang tiap 5 menit. */
+    val acara: StateFlow<List<AcaraKalender>> = combine(
+        Setelan.kalender(app),
+        sekarang.map { it.get(Calendar.DAY_OF_YEAR) * 1000 + it.get(Calendar.HOUR_OF_DAY) * 12 + it.get(Calendar.MINUTE) / 5 }
+            .distinctUntilChanged(),
+        segarAcara
+    ) { aktif, _, _ -> aktif }
+        .mapLatest { aktif -> if (aktif) Kalender.acaraPada(konteks, Calendar.getInstance()) else emptyList() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val _pesan = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val pesan: SharedFlow<String> = _pesan.asSharedFlow()
 
@@ -74,7 +92,10 @@ class RutinkuViewModel(app: Application) : AndroidViewModel(app) {
         _ditunda.value = emptyList()
     }
 
-    fun pemeliharaan() = viewModelScope.launch { AksiRutinitas.pemeliharaan(konteks) }
+    fun pemeliharaan() = viewModelScope.launch {
+        segarAcara.value++
+        AksiRutinitas.pemeliharaan(konteks)
+    }
 
     fun tandai(idKelompok: Int, idKegiatan: Int, selesai: Boolean) = viewModelScope.launch {
         AksiRutinitas.tandaiKegiatan(konteks, idKelompok, idKegiatan, selesai)

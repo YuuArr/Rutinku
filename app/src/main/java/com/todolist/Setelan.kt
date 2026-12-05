@@ -22,8 +22,10 @@ object Setelan {
     private const val KUNCI_RINGKASAN_PAGI = "RINGKASAN_PAGI"
     private const val KUNCI_RINGKASAN_MALAM = "RINGKASAN_MALAM"
     private const val KUNCI_WARNA_DINAMIS = "WARNA_DINAMIS"
+    private const val KUNCI_KALENDER = "TAMPIL_KALENDER"
 
     @Volatile private var temaFlow: MutableStateFlow<PilihanTema>? = null
+    @Volatile private var kalenderFlow: MutableStateFlow<Boolean>? = null
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -57,6 +59,19 @@ object Setelan {
         TEMA_TERANG -> "Terang"
         TEMA_GELAP -> "Gelap"
         else -> "Ikuti sistem"
+    }
+
+    private fun alirKalender(context: Context): MutableStateFlow<Boolean> =
+        kalenderFlow ?: synchronized(this) {
+            kalenderFlow ?: MutableStateFlow(prefs(context).getBoolean(KUNCI_KALENDER, false)).also { kalenderFlow = it }
+        }
+
+    /** Tampilkan acara kalender HP di Hari ini (bawaan: mati; butuh izin READ_CALENDAR). */
+    fun kalender(context: Context): StateFlow<Boolean> = alirKalender(context).asStateFlow()
+
+    fun aturKalender(context: Context, aktif: Boolean) {
+        prefs(context).edit().putBoolean(KUNCI_KALENDER, aktif).apply()
+        alirKalender(context).value = aktif
     }
 
     fun ringkasanPagi(context: Context): Boolean = prefs(context).getBoolean(KUNCI_RINGKASAN_PAGI, true)

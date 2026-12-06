@@ -34,6 +34,8 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -45,6 +47,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
@@ -53,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -78,11 +82,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.todolist.AksiRutinitas
 import com.todolist.DataTugas
 import com.todolist.ItemKegiatan
+import com.todolist.JenisJadwal
 import com.todolist.KelompokTugas
 import com.todolist.data.RepoRutinitas
 import com.todolist.ui.kaca.KartuKaca
+import com.todolist.ui.tema.LocalGayaKaca
 import com.todolist.ui.tema.warnaAksen
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Calendar
 import java.util.Locale
 
@@ -133,6 +142,15 @@ class EditViewModel(app: Application, simpanan: SavedStateHandle) : AndroidViewM
             dimuat = true
         }
     }
+
+    /** Rutinitas sesuai isian formulir saat ini (untuk peringatan jadwal kegiatan). */
+    fun drafKelompok(): KelompokTugas = KelompokTugas(
+        id = id, judul = judul, daftarKegiatan = mutableListOf(),
+        hariPengulangan = if (mode == ModeJadwal.HARI) hari.toMutableList() else mutableListOf(),
+        // Rutinitas baru belum pernah dimatikan pengguna: anggap aktif
+        isNotifAktif = asal?.isNotifAktif ?: true,
+        waktuKadaluarsa = if (mode == ModeJadwal.MASA) asal?.waktuKadaluarsa else null
+    )
 
     fun idKegiatanBaru(): Int = (kegiatan.maxOfOrNull { it.id } ?: 0) + 1
 
@@ -331,7 +349,7 @@ fun LayarEdit(kembali: () -> Unit, vm: EditViewModel = viewModel()) {
                         val meta = listOfNotNull(
                             keg.durasiMenit.takeIf { it > 0 }?.let { DataTugas.teksDurasi(it) },
                             keg.pengingatSebelumMenit.takeIf { it > 0 }?.let { "ingatkan $it mnt sebelum" },
-                            keg.hariKhusus.takeIf { it.isNotEmpty() }?.let { DataTugas.teksHariKhusus(it) },
+                            DataTugas.teksJadwal(keg).takeIf { it.isNotEmpty() },
                             keg.catatan.takeIf { it.isNotBlank() }?.let { "ada catatan" }
                         )
                         if (meta.isNotEmpty()) Text(
@@ -371,6 +389,7 @@ fun LayarEdit(kembali: () -> Unit, vm: EditViewModel = viewModel()) {
         LembarKegiatan(
             awal = awal,
             sudahAda = vm.kegiatan.any { it.id == awal.id },
+            rutinitas = vm.drafKelompok(),
             onSimpan = { vm.simpanKegiatan(it); vm.galat = null; lembar = null },
             onHapus = { vm.hapusKegiatan(awal.id); lembar = null },
             onTutup = { lembar = null }
@@ -403,7 +422,7 @@ private fun PilihHari(terpilih: Set<Int>, onUbah: (Set<Int>) -> Unit, modifier: 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun LembarKegiatan(
-    awal: ItemKegiatan, sudahAda: Boolean,
+    awal: ItemKegiatan, sudahAda: Boolean, rutinitas: KelompokTugas,
     onSimpan: (ItemKegiatan) -> Unit, onHapus: () -> Unit, onTutup: () -> Unit
 ) {
     var nama by remember { mutableStateOf(awal.nama) }
@@ -411,6 +430,24 @@ private fun LembarKegiatan(
     var durasi by remember { mutableIntStateOf(awal.durasiMenit) }
     var pengingat by remember { mutableIntStateOf(awal.pengingatSebelumMenit) }
     var hariKhusus by remember { mutableStateOf(awal.hariKhusus.toSet()) }
+    val hariIni = remember { LocalDate.now() }
+    var pilihan by remember {
+        mutableStateOf(
+            when (awal.jenisJadwal) {
+                JenisJadwal.TANGGAL -> PilihanJadwal.TANGGAL
+                JenisJadwal.INTERVAL -> PilihanJadwal.INTERVAL
+                JenisJadwal.MINGGUAN -> if (awal.hariKhusus.isEmpty()) PilihanJadwal.SETIAP else PilihanJadwal.HARI
+            }
+        )
+    }
+    var tanggal by remember {
+        mutableStateOf(awal.tanggalJadwal()?.takeIf { awal.jenisJadwal == JenisJadwal.TANGGAL } ?: hariIni)
+    }
+    var mulai by remember {
+        mutableStateOf(awal.tanggalJadwal()?.takeIf { awal.jenisJadwal == JenisJadwal.INTERVAL } ?: hariIni)
+    }
+    var tiapHari by remember { mutableIntStateOf(awal.intervalHari.coerceIn(2, 30)) }
+    var pilihTanggal by remember { mutableStateOf<PilihanJadwal?>(null) }
     var catatan by remember { mutableStateOf(awal.catatan) }
     var pilihJam by remember { mutableStateOf(false) }
     var galat by remember { mutableStateOf(false) }
@@ -457,11 +494,54 @@ private fun LembarKegiatan(
                     }
                 }
             }
-            Text(
-                "Hanya pada hari (kosong = setiap hari rutinitas aktif)", style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-            )
-            PilihHari(hariKhusus, { hariKhusus = it })
+            Text("Jadwal", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PilihanJadwal.entries.forEach { p ->
+                    ChipWarna(p.label, MaterialTheme.colorScheme.secondary, pilihan == p) { pilihan = p }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            when (pilihan) {
+                PilihanJadwal.SETIAP -> Text(
+                    "Muncul setiap hari rutinitas aktif.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                PilihanJadwal.HARI -> PilihHari(hariKhusus, { hariKhusus = it })
+                PilihanJadwal.TANGGAL -> OutlinedButton(onClick = { pilihTanggal = PilihanJadwal.TANGGAL }) {
+                    Text("Tanggal: ${teksTanggalLengkap(tanggal, hariIni)}")
+                }
+                PilihanJadwal.INTERVAL -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Setiap", modifier = Modifier.padding(end = 8.dp))
+                        FilledTonalIconButton(onClick = { tiapHari = (tiapHari - 1).coerceAtLeast(2) }, enabled = tiapHari > 2) {
+                            Icon(Icons.Outlined.Remove, "Kurangi")
+                        }
+                        Text("$tiapHari hari", modifier = Modifier.padding(horizontal = 12.dp), fontWeight = FontWeight.SemiBold)
+                        FilledTonalIconButton(onClick = { tiapHari = (tiapHari + 1).coerceAtMost(30) }, enabled = tiapHari < 30) {
+                            Icon(Icons.Outlined.Add, "Tambah")
+                        }
+                    }
+                    OutlinedButton(onClick = { pilihTanggal = PilihanJadwal.INTERVAL }, modifier = Modifier.padding(top = 4.dp)) {
+                        Text("Mulai: ${teksTanggalLengkap(mulai, hariIni)}")
+                    }
+                }
+            }
+            val calon = jadwalDipilih(awal, pilihan, hariKhusus, tanggal, mulai, tiapHari)
+            val kini = remember { Calendar.getInstance() }
+            if (pilihan == PilihanJadwal.INTERVAL) {
+                val berikut = DataTugas.kemunculanBerikutnya(calon, kini)
+                if (berikut.isNotEmpty()) Text(
+                    "Berikutnya: " + berikut.joinToString(", ") { DataTugas.teksTanggalPendek(it) },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            DataTugas.peringatanJadwal(rutinitas, calon, kini)?.let {
+                Text(
+                    it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                    color = LocalGayaKaca.current.teksRawan, modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             OutlinedTextField(
                 value = catatan, onValueChange = { catatan = it }, label = { Text("Catatan (opsional)") },
                 minLines = 2, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
@@ -477,12 +557,10 @@ private fun LembarKegiatan(
                     }
                     val adaJam = jam.isNotEmpty()
                     onSimpan(
-                        awal.copy(
+                        jadwalDipilih(awal, pilihan, hariKhusus, tanggal, mulai, tiapHari).copy(
                             teks = nama.trim(), waktuJam = jam,
                             durasiMenit = if (adaJam) durasi else 0,
                             pengingatSebelumMenit = if (adaJam) pengingat else 0,
-                            hariKhusus = if (hariKhusus.size == 7) emptyList()
-                            else DataTugas.HARI_SEPEKAN.map { it.first }.filter { it in hariKhusus },
                             catatan = catatan.trim()
                         )
                     )
@@ -506,4 +584,56 @@ private fun LembarKegiatan(
             text = { TimePicker(state = state) }
         )
     }
+
+    pilihTanggal?.let { target ->
+        val awalPilih = if (target == PilihanJadwal.TANGGAL) tanggal else mulai
+        val batasBawah = keMilidetikUtc(hariIni)
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = keMilidetikUtc(awalPilih),
+            selectableDates = object : SelectableDates {
+                // Tanggal satu kali tidak boleh di masa lalu; tanggal mulai "setiap N hari" boleh
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    target != PilihanJadwal.TANGGAL || utcTimeMillis >= batasBawah
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { pilihTanggal = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let {
+                        val t = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                        if (target == PilihanJadwal.TANGGAL) tanggal = t else mulai = t
+                    }
+                    pilihTanggal = null
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pilihTanggal = null }) { Text("Batal") } }
+        ) { DatePicker(state = state) }
+    }
+}
+
+private enum class PilihanJadwal(val label: String) {
+    SETIAP("Setiap hari rutinitas"), HARI("Hari tertentu"), TANGGAL("Tanggal"), INTERVAL("Setiap N hari")
+}
+
+private fun keMilidetikUtc(t: LocalDate): Long = t.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+/** "20 Des" untuk tahun ini, "20 Des 2027" untuk tahun lain. */
+private fun teksTanggalLengkap(t: LocalDate, hariIni: LocalDate): String =
+    DataTugas.teksTanggalPendek(t) + if (t.year != hariIni.year) " ${t.year}" else ""
+
+/** [awal] dengan field jadwal sesuai pilihan di lembar; hariKhusus dikosongkan bila bukan mingguan. */
+private fun jadwalDipilih(
+    awal: ItemKegiatan, pilihan: PilihanJadwal, hariKhusus: Set<Int>, tanggal: LocalDate, mulai: LocalDate, tiapHari: Int
+): ItemKegiatan = when (pilihan) {
+    PilihanJadwal.SETIAP -> awal.copy(jenisJadwal = JenisJadwal.MINGGUAN, hariKhusus = emptyList(), tanggal = "", intervalHari = 0)
+    PilihanJadwal.HARI -> awal.copy(
+        jenisJadwal = JenisJadwal.MINGGUAN, tanggal = "", intervalHari = 0,
+        hariKhusus = if (hariKhusus.size == 7) emptyList()
+        else DataTugas.HARI_SEPEKAN.map { it.first }.filter { it in hariKhusus }
+    )
+    PilihanJadwal.TANGGAL -> awal.copy(jenisJadwal = JenisJadwal.TANGGAL, hariKhusus = emptyList(), tanggal = tanggal.toString(), intervalHari = 0)
+    PilihanJadwal.INTERVAL -> awal.copy(
+        jenisJadwal = JenisJadwal.INTERVAL, hariKhusus = emptyList(), tanggal = mulai.toString(), intervalHari = tiapHari
+    )
 }

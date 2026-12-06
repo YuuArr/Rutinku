@@ -96,4 +96,51 @@ class JadwalKegiatanTest {
         assertEquals(listOf(keg), DataTugas.tundaKegiatanYangSudahLewat(k, sekarang))
         assertTrue(DataTugas.isDitunda(keg, sekarang))
     }
+
+    @Test
+    fun teksJadwal_tiapJenis() {
+        assertEquals("20 Des", DataTugas.teksJadwal(ItemKegiatan(1, "a", jenisJadwal = JenisJadwal.TANGGAL, tanggal = "2026-12-20")))
+        assertEquals("5 Mei", DataTugas.teksJadwal(ItemKegiatan(1, "a", jenisJadwal = JenisJadwal.TANGGAL, tanggal = "2027-05-05")))
+        assertEquals(
+            "Tiap 3 hari",
+            DataTugas.teksJadwal(ItemKegiatan(1, "a", jenisJadwal = JenisJadwal.INTERVAL, tanggal = "2026-12-06", intervalHari = 3))
+        )
+        assertEquals("", DataTugas.teksJadwal(ItemKegiatan(1, "a")))
+        assertEquals(DataTugas.teksHariKhusus(listOf(Calendar.MONDAY)), DataTugas.teksJadwal(ItemKegiatan(1, "a", hariKhusus = listOf(Calendar.MONDAY))))
+    }
+
+    @Test
+    fun kemunculanBerikutnya_interval() {
+        val k = ItemKegiatan(1, "Siram", jenisJadwal = JenisJadwal.INTERVAL, tanggal = "2026-12-06", intervalHari = 3)
+        val hasil = DataTugas.kemunculanBerikutnya(k, tgl(2026, 12, 7)).map { DataTugas.kunciTanggal(it) }
+        assertEquals(listOf("2026-12-09", "2026-12-12", "2026-12-15"), hasil)
+        val lewat = ItemKegiatan(2, "x", jenisJadwal = JenisJadwal.TANGGAL, tanggal = "2026-12-01")
+        assertTrue(DataTugas.kemunculanBerikutnya(lewat, tgl(2026, 12, 7)).isEmpty())
+    }
+
+    @Test
+    fun peringatan_tanggalDiLuarHariRutinitas() {
+        val seninJumat = listOf(Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
+        val k = KelompokTugas(1, "Sekolah", mutableListOf(), hariPengulangan = seninJumat.toMutableList())
+        val sabtu = ItemKegiatan(1, "a", jenisJadwal = JenisJadwal.TANGGAL, tanggal = "2026-12-19")
+        val jumat = ItemKegiatan(2, "b", jenisJadwal = JenisJadwal.TANGGAL, tanggal = "2026-12-18")
+        val hariIni = tgl(2026, 12, 6)
+        assertEquals(
+            "Rutinitas ini tidak aktif di tanggal tersebut, jadi kegiatan tidak akan muncul.",
+            DataTugas.peringatanJadwal(k, sabtu, hariIni)
+        )
+        assertEquals(null, DataTugas.peringatanJadwal(k, jumat, hariIni))
+    }
+
+    @Test
+    fun rutinitasAktifPada_aturan() {
+        val hari = tgl(2026, 12, 7) // Senin
+        assertFalse(DataTugas.rutinitasAktifPada(KelompokTugas(1, "a", mutableListOf(), isNotifAktif = false), hari))
+        assertTrue(DataTugas.rutinitasAktifPada(KelompokTugas(1, "a", mutableListOf(), isNotifAktif = true), hari))
+        // Rutinitas berhari tertentu diaktifkan otomatis tiap harinya
+        assertTrue(DataTugas.rutinitasAktifPada(KelompokTugas(1, "a", mutableListOf(), mutableListOf(Calendar.MONDAY)), hari))
+        assertFalse(DataTugas.rutinitasAktifPada(KelompokTugas(1, "a", mutableListOf(), mutableListOf(Calendar.TUESDAY)), hari))
+        val habis = KelompokTugas(1, "a", mutableListOf(), isNotifAktif = true, waktuKadaluarsa = tgl(2026, 12, 7, 0, 0).timeInMillis)
+        assertFalse(DataTugas.rutinitasAktifPada(habis, hari))
+    }
 }

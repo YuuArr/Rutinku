@@ -207,7 +207,7 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).alpha(0.75f)) {
                         Text(keg.nama, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
-                            listOf(DataTugas.teksRentangJam(keg), DataTugas.teksHariKhusus(keg.hariKhusus)).filter { it.isNotEmpty() }.joinToString(" · "),
+                            listOf(DataTugas.teksRentangJam(keg), DataTugas.teksJadwal(keg)).filter { it.isNotEmpty() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

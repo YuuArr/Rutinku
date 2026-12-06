@@ -64,6 +64,55 @@ object DataTugas {
         if (hari.isEmpty() || hari.size == 7) "Setiap hari"
         else HARI_SEPEKAN.filter { it.first in hari }.joinToString(", ") { it.second }
 
+    private val NAMA_BULAN_PENDEK = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
+
+    /** "20 Des" dari tanggal kalender. */
+    fun teksTanggalPendek(tanggal: java.time.LocalDate): String =
+        "${tanggal.dayOfMonth} ${NAMA_BULAN_PENDEK[tanggal.monthValue - 1]}"
+
+    fun teksTanggalPendek(kalender: Calendar): String = teksTanggalPendek(kalender.keLocalDate())
+
+    /** Keterangan jadwal kegiatan: "20 Des" / "Tiap 3 hari" / "Sen, Rab" / "" (setiap hari rutinitas). */
+    fun teksJadwal(k: ItemKegiatan): String = when (k.jenisJadwal) {
+        JenisJadwal.TANGGAL -> k.tanggalJadwal()?.let { teksTanggalPendek(it) }.orEmpty()
+        JenisJadwal.INTERVAL -> if (k.intervalHari > 0) "Tiap ${k.intervalHari} hari" else ""
+        JenisJadwal.MINGGUAN -> if (k.hariKhusus.isEmpty()) "" else teksHariKhusus(k.hariKhusus)
+    }
+
+    /** Sampai [jumlah] tanggal (mulai [dari], inklusif) kegiatan [k] muncul; mencari paling jauh 366 hari. */
+    fun kemunculanBerikutnya(k: ItemKegiatan, dari: Calendar, jumlah: Int = 3): List<Calendar> {
+        val hasil = mutableListOf<Calendar>()
+        val hari = (dari.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        repeat(367) {
+            if (hasil.size >= jumlah) return hasil
+            if (k.berlakuPada(hari)) hasil += hari.clone() as Calendar
+            hari.add(Calendar.DATE, 1)
+        }
+        return hasil
+    }
+
+    /**
+     * Apakah rutinitas aktif pada [hari]. Rutinitas berhari tertentu diaktifkan otomatis tiap harinya
+     * (sakelar hari ini tidak berpengaruh); lainnya harus menyala. Masa aktif yang habis = tidak aktif.
+     */
+    fun rutinitasAktifPada(kelompok: KelompokTugas, hari: Calendar): Boolean {
+        val kadaluarsa = kelompok.waktuKadaluarsa
+        if (kadaluarsa != null && hari.timeInMillis >= kadaluarsa) return false
+        return if (kelompok.hariPengulangan.isNotEmpty()) hari.get(Calendar.DAY_OF_WEEK) in kelompok.hariPengulangan
+        else kelompok.isNotifAktif
+    }
+
+    const val PESAN_JADWAL_TIDAK_AKTIF = "Rutinitas ini tidak aktif di tanggal tersebut, jadi kegiatan tidak akan muncul."
+
+    /** Peringatan (tidak memblokir) bila tidak satu pun dari 3 kemunculan berikutnya jatuh di hari rutinitas aktif. */
+    fun peringatanJadwal(kelompok: KelompokTugas, k: ItemKegiatan, hariIni: Calendar): String? {
+        val muncul = kemunculanBerikutnya(k, hariIni)
+        if (muncul.isEmpty()) return null
+        return if (muncul.none { rutinitasAktifPada(kelompok, it) }) PESAN_JADWAL_TIDAK_AKTIF else null
+    }
+
     /** Keterangan jadwal kelompok: "Sen–Jum" / "Setiap hari" / "Masa aktif 7 hari" / "Permanen". */
     fun teksJadwalKelompok(kelompok: KelompokTugas): String = when {
         kelompok.hariPengulangan.size == 7 -> "Setiap hari"

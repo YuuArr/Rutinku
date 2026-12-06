@@ -16,11 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +46,10 @@ import com.todolist.KegiatanTerlewat
 import com.todolist.RepoRiwayat
 import com.todolist.RingkasanHari
 import com.todolist.data.RekapFokus
+import com.todolist.ui.kaca.KartuKaca
+import com.todolist.ui.tema.LocalGayaKaca
+import com.todolist.ui.tema.Neon
+import androidx.compose.ui.graphics.Brush
 import com.todolist.data.RepoRutinitas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -184,7 +185,7 @@ fun LayarStatistik(padding: PaddingValues, vm: StatistikViewModel = viewModel())
                     Row(verticalAlignment = Alignment.Top) {
                         Icon(
                             Icons.Outlined.Lightbulb, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(end = 8.dp)
+                            tint = Neon.CentangCyan, modifier = Modifier.padding(end = 8.dp)
                         )
                         Text(s, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -219,22 +220,22 @@ fun LayarStatistik(padding: PaddingValues, vm: StatistikViewModel = viewModel())
 
 @Composable
 private fun KartuAngka(label: String, nilai: String, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-    ) {
+    KartuKaca(modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(nilai, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(
+                nilai, style = MaterialTheme.typography.headlineSmall.copy(brush = Neon.gradasiAksen()),
+                fontWeight = FontWeight.Bold
+            )
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 private fun KartuBagian(judul: String, isi: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    KartuKaca {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(judul, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(judul, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
             isi()
         }
     }
@@ -244,14 +245,13 @@ private fun KartuBagian(judul: String, isi: @Composable () -> Unit) {
 private fun BarisNilai(kiri: String, kanan: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(kiri, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(kanan, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        Text(kanan, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
     }
 }
 
 @Composable
 private fun GrafikMingguan(deret: List<Pair<Calendar, RingkasanHari?>>) {
-    val warnaBatang = MaterialTheme.colorScheme.primary
-    val warnaJalur = MaterialTheme.colorScheme.surfaceContainerHighest
+    val warnaJalur = LocalGayaKaca.current.isiKartu
     val deskripsi = deret.joinToString(", ") { (hari, r) ->
         "${NAMA_HARI_SINGKAT[hari.get(Calendar.DAY_OF_WEEK)]} ${r?.let { "${it.selesai} dari ${it.total}" } ?: "tanpa data"}"
     }
@@ -265,7 +265,10 @@ private fun GrafikMingguan(deret: List<Pair<Calendar, RingkasanHari?>>) {
                 val persen = r?.let { if (it.total == 0) 0f else it.selesai.toFloat() / it.total } ?: 0f
                 if (persen > 0f) {
                     val tinggi = size.height * persen
-                    drawRoundRect(warnaBatang, Offset(x, size.height - tinggi), Size(lebarBatang, tinggi), CornerRadius(12f, 12f))
+                    drawRoundRect(
+                        Brush.verticalGradient(listOf(Neon.Cyan, Neon.Ungu), startY = size.height - tinggi, endY = size.height),
+                        Offset(x, size.height - tinggi), Size(lebarBatang, tinggi), CornerRadius(12f, 12f)
+                    )
                 }
             }
         }
@@ -295,19 +298,25 @@ private fun BarisRealisasi(r: RekapFokus) {
             Text(r.namaKegiatan, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 persen?.let { "$it%" } ?: "–", fontWeight = FontWeight.SemiBold,
-                color = if ((persen ?: 0) > 100) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+                color = if ((persen ?: 0) > 100) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary
             )
         }
-        LinearProgressIndicator(
-            progress = { ((persen ?: 0) / 100f).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            drawStopIndicator = {}
-        )
+        BilahGradasi(((persen ?: 0) / 100f).coerceIn(0f, 1f), Modifier.fillMaxWidth().padding(vertical = 4.dp))
         Text(
             "${r.jumlahSesi} sesi · rata-rata ${DataTugas.teksDurasi(r.rataRataMenit)} dari rencana " +
                 DataTugas.teksDurasi(if (r.jumlahSesi == 0) 0 else r.rencanaMenit / r.jumlahSesi),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+/** Bilah progres bergradasi cyan → ungu di atas jalur kaca. */
+@Composable
+private fun BilahGradasi(nilai: Float, modifier: Modifier = Modifier) {
+    val jalur = LocalGayaKaca.current.isiKartu
+    Canvas(modifier.height(8.dp)) {
+        val r = CornerRadius(size.height / 2, size.height / 2)
+        drawRoundRect(jalur, cornerRadius = r)
+        if (nilai > 0f) drawRoundRect(Neon.gradasiAksen(), size = Size(size.width * nilai, size.height), cornerRadius = r)
     }
 }

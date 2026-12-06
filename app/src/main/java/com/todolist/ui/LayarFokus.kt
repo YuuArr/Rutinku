@@ -1,5 +1,11 @@
 package com.todolist.ui
 
+import com.todolist.ui.kaca.KartuKaca
+import com.todolist.ui.kaca.TombolGradasi
+import com.todolist.ui.tema.LocalGayaKaca
+import com.todolist.ui.tema.Neon
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
@@ -31,6 +37,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -80,9 +87,11 @@ fun LayarFokus(vm: RutinkuViewModel, idKelompok: Int, idKegiatan: Int, kembali: 
     val context = LocalContext.current
     val keadaan by Fokus.keadaan(context).collectAsStateWithLifecycle()
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text("Mode fokus") },
+                colors = warnaBilahKaca(),
+                title = { Text("Mode fokus", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = kembali) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Kembali") } }
             )
         }
@@ -115,7 +124,7 @@ private fun PersiapanFokus(vm: RutinkuViewModel, idKelompok: Int, idKegiatan: In
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        Text(kelompok.judul, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(kelompok.judul, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
         Text(kegiatan.nama, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         if (kegiatan.durasiMenit > 0) {
             Text(
@@ -128,11 +137,12 @@ private fun PersiapanFokus(vm: RutinkuViewModel, idKelompok: Int, idKegiatan: In
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (PILIHAN_MENIT + listOfNotNull(kegiatan.durasiMenit.takeIf { it > 0 && it !in PILIHAN_MENIT })).sorted().forEach { m ->
-                FilterChip(selected = menit == m, onClick = { menit = m }, label = { Text(DataTugas.teksDurasi(m)) })
+                ChipWarna(DataTugas.teksDurasi(m), MaterialTheme.colorScheme.secondary, menit == m) { menit = m }
             }
         }
         Spacer(Modifier.height(16.dp))
-        ListItem(
+        KartuKaca { ListItem(
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             headlineContent = { Text("Jangan Ganggu selama fokus") },
             supportingContent = {
                 Text(if (bisaDnd) "Notifikasi lain dibisukan sampai sesi selesai" else "Perlu izin akses Jangan Ganggu")
@@ -145,16 +155,13 @@ private fun PersiapanFokus(vm: RutinkuViewModel, idKelompok: Int, idKegiatan: In
                     } catch (_: Exception) { }
                 }) { Text("Beri izin") }
             }
-        )
+        ) }
         Spacer(Modifier.height(24.dp))
-        Button(
+        TombolGradasi(
+            "Mulai fokus ${DataTugas.teksDurasi(menit)}", Icons.Outlined.PlayArrow,
             onClick = { Fokus.mulai(context, kelompok, kegiatan, menit, pakaiDnd) },
             modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) {
-            Icon(Icons.Outlined.PlayArrow, null)
-            Spacer(Modifier.width(8.dp))
-            Text("Mulai fokus ${DataTugas.teksDurasi(menit)}")
-        }
+        )
         TextButton(onClick = kembali, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Batal") }
     }
 }
@@ -175,14 +182,15 @@ private fun SesiBerjalan(k: KeadaanFokus, kembali: () -> Unit) {
     val sisa = k.msSisa(kini)
     val target = k.targetMenit * 60_000f
     val kemajuan = (k.msFokus(kini) / target).coerceIn(0f, 1f)
-    val warna = if (sisa < 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
-    val jalur = MaterialTheme.colorScheme.surfaceContainerHighest
+    val lewat = sisa < 0
+    val warna = if (lewat) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface
+    val jalur = LocalGayaKaca.current.isiKartu
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(k.judulKelompok, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(k.judulKelompok, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
         Text(k.namaKegiatan, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(32.dp))
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(260.dp)) {
@@ -191,8 +199,12 @@ private fun SesiBerjalan(k: KeadaanFokus, kembali: () -> Unit) {
                 val gaya = Stroke(width = tebal, cap = StrokeCap.Round)
                 drawArc(jalur, 0f, 360f, false, style = gaya, topLeft = Offset(tebal / 2, tebal / 2),
                     size = Size(size.width - tebal, size.height - tebal))
-                drawArc(warna, -90f, 360f * kemajuan, false, style = gaya, topLeft = Offset(tebal / 2, tebal / 2),
-                    size = Size(size.width - tebal, size.height - tebal))
+                drawArc(
+                    if (lewat) Brush.sweepGradient(listOf(Neon.MerahMuda, Neon.Ungu, Neon.MerahMuda))
+                    else Brush.sweepGradient(listOf(Neon.Cyan, Neon.Ungu, Neon.Cyan)),
+                    -90f, 360f * kemajuan, false, style = gaya, topLeft = Offset(tebal / 2, tebal / 2),
+                    size = Size(size.width - tebal, size.height - tebal)
+                )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(Fokus.teksDurasiJam(sisa), fontSize = 52.sp, fontWeight = FontWeight.Light, color = warna)

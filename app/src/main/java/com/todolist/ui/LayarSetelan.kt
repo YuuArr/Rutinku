@@ -25,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -38,6 +39,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -48,6 +53,7 @@ import com.todolist.Kalender
 import com.todolist.Notifikasi
 import com.todolist.Penjadwal
 import com.todolist.Setelan
+import com.todolist.ui.kaca.KartuKaca
 import java.util.Calendar
 
 @Composable
@@ -86,7 +92,7 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
     ) {
         item { JudulSetelan("Tampilan") }
         item {
-            Column {
+            KartuKaca(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
                 listOf(Setelan.TEMA_IKUT_SISTEM, Setelan.TEMA_TERANG, Setelan.TEMA_GELAP).forEach { mode ->
                     Row(
                         Modifier.fillMaxWidth()
@@ -103,7 +109,7 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             item {
                 BarisSakelar(
-                    "Warna dari wallpaper", "Matikan untuk memakai warna teal Rutinku",
+                    "Warna dari wallpaper", "Matikan untuk memakai warna neon Rutinku",
                     tema.warnaDinamis
                 ) { Setelan.aturWarnaDinamis(context, it) }
             }
@@ -139,7 +145,7 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
 
         item { JudulSetelan("Izin") }
         item {
-            ListItem(
+            ListItemKaca(
                 headlineContent = { Text("Notifikasi") },
                 supportingContent = { Text(if (bolehNotif) "Diizinkan" else "Belum diizinkan — pengingat tidak akan muncul") },
                 leadingContent = { Icon(Icons.Outlined.Notifications, null) },
@@ -157,7 +163,7 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
             )
         }
         item {
-            ListItem(
+            ListItemKaca(
                 headlineContent = { Text("Alarm tepat waktu") },
                 supportingContent = {
                     Text(if (alarmPresisi) "Diizinkan" else "Belum diizinkan — pengingat bisa terlambat beberapa menit")
@@ -177,7 +183,7 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
 
         item { JudulSetelan("Data") }
         item {
-            ListItem(
+            ListItemKaca(
                 headlineContent = { Text("Cadangkan data") },
                 supportingContent = { Text("Simpan rutinitas & riwayat ke file JSON") },
                 leadingContent = { Icon(Icons.Outlined.Backup, null) },
@@ -187,14 +193,14 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
             )
         }
         item {
-            ListItem(
+            ListItemKaca(
                 headlineContent = { Text("Pulihkan dari cadangan") },
                 supportingContent = { Text("Ganti semua data dengan isi file cadangan") },
                 leadingContent = { Icon(Icons.Outlined.Restore, null) },
                 modifier = Modifier.clickable { peluncurImpor.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
             )
         }
-        item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+        item { Spacer(Modifier.height(16.dp)) }
         item {
             Text(
                 "Rutinku · data tersimpan hanya di perangkat ini",
@@ -223,14 +229,14 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
 @Composable
 private fun JudulSetelan(teks: String) {
     Text(
-        teks, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp)
+        teks, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary,
+        fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 6.dp)
     )
 }
 
 @Composable
 private fun BarisSakelar(judul: String, keterangan: String, nilai: Boolean, onUbah: (Boolean) -> Unit) {
-    ListItem(
+    ListItemKaca(
         headlineContent = { Text(judul) },
         supportingContent = { Text(keterangan) },
         trailingContent = { Switch(checked = nilai, onCheckedChange = onUbah) },
@@ -239,3 +245,22 @@ private fun BarisSakelar(judul: String, keterangan: String, nilai: Boolean, onUb
 }
 
 private fun jamPenuh(jam: Int) = jam.toString().padStart(2, '0') + ":00"
+
+/** ListItem transparen di dalam kartu kaca. */
+@Composable
+private fun ListItemKaca(
+    headlineContent: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    supportingContent: (@Composable () -> Unit)? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null
+) {
+    KartuKaca(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
+        ListItem(
+            headlineContent = headlineContent, supportingContent = supportingContent,
+            leadingContent = leadingContent, trailingContent = trailingContent,
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent, leadingIconColor = MaterialTheme.colorScheme.secondary),
+            modifier = modifier
+        )
+    }
+}

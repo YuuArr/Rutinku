@@ -20,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -30,6 +31,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.todolist.ui.kaca.LatarBercahaya
+import com.todolist.ui.warnaBilahKaca
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -64,10 +69,15 @@ class WidgetKonfigurasiActivity : ComponentActivity() {
                 mutableStateOf(prefs.getBoolean(WidgetPrefs.kunciSembunyiSelesai(appWidgetId), false))
             }
             TemaRutinku(tema) {
-                Scaffold(topBar = { TopAppBar(title = { Text("Atur widget") }) }) { padding ->
+                LatarBercahaya {
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    topBar = { TopAppBar(title = { Text("Atur widget", fontWeight = FontWeight.Bold) }, colors = warnaBilahKaca()) }
+                ) { padding ->
                     LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding()), modifier = Modifier.fillMaxSize()) {
                         item {
                             ListItem(
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = { Text("Sembunyikan kegiatan selesai") },
                                 trailingContent = {
                                     Switch(checked = sembunyiSelesai, onCheckedChange = {
@@ -78,9 +88,10 @@ class WidgetKonfigurasiActivity : ComponentActivity() {
                             )
                             HorizontalDivider()
                             ListItem(
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = { Text("Otomatis sesuai hari ini") },
                                 supportingContent = { Text("Tampilkan rutinitas hari ini; geser dengan tombol panah") },
-                                leadingContent = { Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) },
+                                leadingContent = { Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary) },
                                 modifier = Modifier.clickable {
                                     prefs.edit()
                                         .putBoolean(WidgetPrefs.kunciOtomatis(appWidgetId), true)
@@ -91,12 +102,13 @@ class WidgetKonfigurasiActivity : ComponentActivity() {
                             )
                             Text(
                                 "Atau tampilkan satu rutinitas:", style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
                             )
                         }
                         items(daftar, key = { it.id }) { k ->
                             ListItem(
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = { Text(k.judul) },
                                 supportingContent = { Text("${DataTugas.teksJadwalKelompok(k)} · ${k.daftarKegiatan.size} kegiatan") },
                                 leadingContent = { TitikWarna(warnaAksen(k.indeksWarna), 14) },
@@ -110,6 +122,7 @@ class WidgetKonfigurasiActivity : ComponentActivity() {
                             )
                         }
                     }
+                }
                 }
             }
         }

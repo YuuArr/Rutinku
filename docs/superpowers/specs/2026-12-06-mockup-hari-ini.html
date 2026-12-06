@@ -1,0 +1,157 @@
+<style>
+  .hp-wrap{display:flex;gap:32px;flex-wrap:wrap;justify-content:center;margin-top:18px}
+  .hp-col{display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer}
+  .hp{width:300px;height:620px;border-radius:38px;overflow:hidden;position:relative;box-shadow:0 18px 50px rgba(0,0,0,.3);border:8px solid #111;font-family:"Segoe UI",Roboto,system-ui,sans-serif}
+  .hp *{box-sizing:border-box}
+  .hp-col.selected .hp{outline:4px solid #22d3ee;outline-offset:4px}
+  .nama-gaya{font-weight:700;font-size:17px}
+  .ket-gaya{font-size:13px;opacity:.75;max-width:300px;text-align:center}
+  @keyframes naik{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes isi{from{stroke-dashoffset:176}}
+  @keyframes geser{0%{background-position:0% 50%}100%{background-position:100% 50%}}
+  @keyframes kedip{50%{opacity:.5}}
+  @keyframes melayang{0%{transform:translate(0,0)}100%{transform:translate(18px,22px)}}
+  .anim>*{animation:naik .6s cubic-bezier(.2,.8,.2,1) both}
+  .anim>*:nth-child(2){animation-delay:.08s}.anim>*:nth-child(3){animation-delay:.16s}
+  .anim>*:nth-child(4){animation-delay:.24s}.anim>*:nth-child(5){animation-delay:.32s}.anim>*:nth-child(6){animation-delay:.4s}
+  circle.p{animation:isi 1.4s cubic-bezier(.2,.8,.2,1) both}
+
+  .x .blob{position:absolute;border-radius:50%;filter:blur(42px);animation:melayang 7s ease-in-out infinite alternate}
+  .x .kepala{position:relative;height:210px;padding:22px 20px;border-radius:0 0 34px 34px;overflow:hidden}
+  .x .kepala .grad{position:absolute;inset:0;background:linear-gradient(120deg,#06b6d4,#7c3aed,#f43f5e,#06b6d4);background-size:300% 300%;animation:geser 8s ease-in-out infinite alternate}
+  .x .kepala .konten{position:relative}
+  .x .tgl{font-size:12px;opacity:.9}.x h1{margin:4px 0 0;font-size:25px;line-height:1.15;white-space:nowrap}.x .ikon-waktu{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.22);font-size:14px;margin-right:6px;vertical-align:middle}.x .sisa{font-size:13px;opacity:.9}
+  .x .baris-kepala{position:relative;display:flex;align-items:center;gap:12px;margin-top:10px}.x .baris-kepala .konten{flex:1;min-width:0}.x .ring{display:block}.x .wadah-ring{position:relative;flex-shrink:0}.x .lencana{position:absolute;left:-12px;top:-8px;z-index:2;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:rgba(255,255,255,.28);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.5);box-shadow:0 4px 12px rgba(0,0,0,.25)}
+  .x .isi{position:relative;padding:0 16px;margin-top:-62px}
+  .x .glass{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:24px}
+  .x .next{padding:16px}
+  .x .lab{font-size:11px;font-weight:700;letter-spacing:.5px}
+  .x .judul{font-size:19px;font-weight:700;margin:4px 0 2px}
+  .x .meta{font-size:12px}
+  .x .btns{display:flex;gap:8px;margin-top:12px}
+  .x .b1{flex:1;border-radius:14px;padding:9px;text-align:center;color:#fff;font-weight:700;font-size:13px;background:linear-gradient(90deg,#06b6d4,#7c3aed)}
+  .x .b2{flex:1;border-radius:14px;padding:9px;text-align:center;font-weight:700;font-size:13px}
+  .x .chips{display:flex;gap:6px;margin:14px 0 8px;overflow:hidden}
+  .x .chip{font-size:11px;padding:5px 10px;border-radius:20px;font-weight:700;white-space:nowrap}
+  .x .row{display:flex;align-items:center;gap:10px;border-radius:18px;padding:10px 12px;margin-bottom:8px}
+  .x .jam{font-size:12px;font-weight:700;width:40px}
+  .x .bar{width:5px;height:34px;border-radius:4px}
+  .x .nm{font-size:14px;font-weight:600}.x .sub{font-size:11px}
+  .x .rawan{font-size:10px;font-weight:700;animation:kedip 1.6s infinite}
+  .x .cek{margin-left:auto;width:24px;height:24px;border-radius:50%}
+  .x .cek.ok{border:none;color:#fff;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center}
+  .x .nav{position:absolute;left:16px;right:16px;bottom:14px;height:58px;border-radius:29px;display:flex;justify-content:space-around;align-items:center;font-size:18px}
+  .x .nav .on{color:#fff;background:linear-gradient(90deg,#06b6d4,#7c3aed);border-radius:20px;padding:6px 14px;font-size:12px;font-weight:700}
+
+  /* Gelap */
+  .gelap{background:#0d0b1a;color:#f2f0ff}
+  .gelap .kepala{color:#fff}
+  .gelap .glass{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+  .gelap .next{background:rgba(30,24,60,.55);box-shadow:0 10px 40px rgba(124,58,237,.45)}
+  .gelap .lab{color:#67e8f9}.gelap .meta,.gelap .sub{color:#b9b6d6}.gelap .jam{color:#a5b4fc}
+  .gelap .b1{box-shadow:0 0 18px rgba(124,58,237,.7)}
+  .gelap .b2{background:rgba(255,255,255,.1);color:#e0e7ff}
+  .gelap .rawan{color:#fda4af}
+  .gelap .cek{border:2px solid rgba(255,255,255,.3)}
+  .gelap .cek.ok{background:#22d3ee;color:#0d0b1a;box-shadow:0 0 12px #22d3ee}
+  .gelap .nav{color:#a8a5c4}
+
+  /* Terang */
+  .terang{background:#f4f2ff;color:#1e1b2e}
+  .terang .kepala{color:#fff}
+  .terang .glass{background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.9)}
+  .terang .next{background:rgba(255,255,255,.75);box-shadow:0 10px 30px rgba(124,58,237,.25)}
+  .terang .lab{color:#7c3aed}.terang .meta,.terang .sub{color:#6b6880}.terang .jam{color:#6b6880}
+  .terang .b2{background:#ede9fe;color:#6d28d9}
+  .terang .rawan{color:#e11d48}
+  .terang .cek{border:2px solid #d4d2e3}
+  .terang .cek.ok{background:linear-gradient(135deg,#06b6d4,#7c3aed)}
+  .terang .nav{color:#8a879b}
+</style>
+
+<h2>Gabungan A + C (v6: tanpa ikon, cincin bersih)</h2>
+<p class="subtitle">Susunan dari A (header besar + cincin progres, kartu "Berikutnya" yang menumpuk di header, chip rutinitas, baris dengan garis warna, navigasi pil melayang). Tampilan dari C (cahaya warna-warni di latar, kartu kaca buram, tombol bercahaya, warna cyan–ungu–merah muda). Refresh halaman untuk melihat animasinya.</p>
+
+<div class="hp-wrap">
+
+  <div class="hp-col" data-choice="gelap" onclick="toggleSelect(this)">
+    <div class="hp x gelap">
+      <div class="blob" style="width:200px;height:200px;background:#7c3aed;left:-60px;top:240px;opacity:.6"></div>
+      <div class="blob" style="width:180px;height:180px;background:#06b6d4;right:-70px;top:380px;opacity:.5"></div>
+      <div class="blob" style="width:160px;height:160px;background:#f43f5e;left:60px;bottom:-40px;opacity:.35"></div>
+      <div class="kepala"><div class="grad"></div><div class="baris-kepala">
+        <div class="konten">
+          <div class="tgl">Minggu, 6 Desember</div>
+          <h1>Selamat pagi</h1>
+          <div class="sisa">4 kegiatan tersisa</div>
+        </div>
+        <div class="wadah-ring"><svg class="ring" width="70" height="70" viewBox="0 0 70 70">
+          <circle cx="35" cy="35" r="28" stroke="rgba(255,255,255,.3)" stroke-width="7" fill="none"/>
+          <circle class="p" cx="35" cy="35" r="28" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="70" transform="rotate(-90 35 35)"/>
+          <text x="35" y="40" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">60%</text>
+        </svg></div>
+      </div></div>
+      <div class="isi anim">
+        <div class="glass next">
+          <div class="lab">BERIKUTNYA · 15 MENIT LAGI</div>
+          <div class="judul">Belajar Matematika</div>
+          <div class="meta">19:00 – 20:00 · Sekolah</div>
+          <div class="btns"><div class="b1">▶ Mulai fokus</div><div class="b2">✓ Selesai</div></div>
+        </div>
+        <div class="chips">
+          <span class="chip" style="background:rgba(34,211,238,.18);color:#67e8f9">Semua</span>
+          <span class="chip" style="background:rgba(167,139,250,.18);color:#c4b5fd">Pagi</span>
+          <span class="chip" style="background:rgba(244,114,182,.18);color:#f9a8d4">Sekolah</span>
+          <span class="chip" style="background:rgba(52,211,153,.18);color:#6ee7b7">Olahraga</span>
+        </div>
+        <div class="glass row"><span class="jam">05:00</span><span class="bar" style="background:#a78bfa;box-shadow:0 0 8px #a78bfa"></span><div><div class="nm">Lari pagi</div><div class="sub">Pagi · 30 mnt</div></div><span class="cek ok">✓</span></div>
+        <div class="glass row"><span class="jam">19:00</span><span class="bar" style="background:#f472b6;box-shadow:0 0 8px #f472b6"></span><div><div class="nm">Belajar</div><div class="rawan">⚠ Rawan terlewat</div></div><span class="cek"></span></div>
+        <div class="glass row"><span class="jam">21:00</span><span class="bar" style="background:#34d399;box-shadow:0 0 8px #34d399"></span><div><div class="nm">Baca buku</div><div class="sub">Malam · 30 mnt</div></div><span class="cek"></span></div>
+      </div>
+      <div class="glass nav"><span class="on">● Hari ini</span><span>☰</span><span>▥</span><span>⚙</span></div>
+    </div>
+    <div class="nama-gaya">Mode gelap</div>
+    <div class="ket-gaya">Paling mendekati C. Latar gelap dan kartu kaca, cahaya warna-warni bergerak pelan di belakang.</div>
+  </div>
+
+  <div class="hp-col" data-choice="terang" onclick="toggleSelect(this)">
+    <div class="hp x terang">
+      <div class="blob" style="width:200px;height:200px;background:#c4b5fd;left:-60px;top:240px;opacity:.8"></div>
+      <div class="blob" style="width:180px;height:180px;background:#67e8f9;right:-70px;top:380px;opacity:.7"></div>
+      <div class="blob" style="width:160px;height:160px;background:#fda4af;left:60px;bottom:-40px;opacity:.6"></div>
+      <div class="kepala"><div class="grad"></div><div class="baris-kepala">
+        <div class="konten">
+          <div class="tgl">Minggu, 6 Desember</div>
+          <h1>Selamat pagi</h1>
+          <div class="sisa">4 kegiatan tersisa</div>
+        </div>
+        <div class="wadah-ring"><svg class="ring" width="70" height="70" viewBox="0 0 70 70">
+          <circle cx="35" cy="35" r="28" stroke="rgba(255,255,255,.3)" stroke-width="7" fill="none"/>
+          <circle class="p" cx="35" cy="35" r="28" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="70" transform="rotate(-90 35 35)"/>
+          <text x="35" y="40" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">60%</text>
+        </svg></div>
+      </div></div>
+      <div class="isi anim">
+        <div class="glass next">
+          <div class="lab">BERIKUTNYA · 15 MENIT LAGI</div>
+          <div class="judul">Belajar Matematika</div>
+          <div class="meta">19:00 – 20:00 · Sekolah</div>
+          <div class="btns"><div class="b1">▶ Mulai fokus</div><div class="b2">✓ Selesai</div></div>
+        </div>
+        <div class="chips">
+          <span class="chip" style="background:#cffafe;color:#0e7490">Semua</span>
+          <span class="chip" style="background:#ede9fe;color:#6d28d9">Pagi</span>
+          <span class="chip" style="background:#fce7f3;color:#be185d">Sekolah</span>
+          <span class="chip" style="background:#d1fae5;color:#047857">Olahraga</span>
+        </div>
+        <div class="glass row"><span class="jam">05:00</span><span class="bar" style="background:#8b5cf6"></span><div><div class="nm">Lari pagi</div><div class="sub">Pagi · 30 mnt</div></div><span class="cek ok">✓</span></div>
+        <div class="glass row"><span class="jam">19:00</span><span class="bar" style="background:#ec4899"></span><div><div class="nm">Belajar</div><div class="rawan">⚠ Rawan terlewat</div></div><span class="cek"></span></div>
+        <div class="glass row"><span class="jam">21:00</span><span class="bar" style="background:#10b981"></span><div><div class="nm">Baca buku</div><div class="sub">Malam · 30 mnt</div></div><span class="cek"></span></div>
+      </div>
+      <div class="glass nav"><span class="on">● Hari ini</span><span>☰</span><span>▥</span><span>⚙</span></div>
+    </div>
+    <div class="nama-gaya">Mode terang</div>
+    <div class="ket-gaya">Desain C versi siang: kaca putih buram di atas cahaya pastel. Tampil saat HP memakai mode terang.</div>
+  </div>
+
+</div>

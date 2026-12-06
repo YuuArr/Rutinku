@@ -35,3 +35,6 @@ Thumbs.db
 # Log crash JVM (bisa berisi info lingkungan lokal)
 hs_err_pid*.log
 replay_pid*.log
+
+# Mockup brainstorming lokal
+.superpowers/

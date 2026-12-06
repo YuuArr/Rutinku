@@ -198,11 +198,17 @@ fun ChipWarna(teks: String, warna: Color, terpilih: Boolean, onClick: () -> Unit
     )
 }
 
-/** Warna TopAppBar transparan agar latar bercahaya terlihat. */
+/**
+ * Warna TopAppBar: transparan agar latar bercahaya terlihat; saat isi digulir di bawahnya menjadi pekat
+ * agar judul tidak bertumpuk dengan isi (perlu scrollBehavior di TopAppBar).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun warnaBilahKaca(): TopAppBarColors =
-    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+    TopAppBarDefaults.topAppBarColors(
+        containerColor = Color.Transparent,
+        scrolledContainerColor = LocalGayaKaca.current.latar.copy(alpha = 0.94f)
+    )
 
 /** Judul bagian berwarna cyan tebal. */
 @Composable

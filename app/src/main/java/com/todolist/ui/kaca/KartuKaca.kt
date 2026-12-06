@@ -31,8 +31,9 @@ fun KartuKaca(
     // Kartu sorot lebih pekat agar teks tetap terbaca di atas header gradasi
     val warna = when {
         !sorot -> gaya.isiKartu
-        gaya.gelap -> Color(0xFF1E183C).copy(alpha = 0.82f)
-        else -> Color.White.copy(alpha = 0.85f)
+        // Pekat penuh: tepi header gradasi tidak boleh terlihat menembus kartu
+        gaya.gelap -> Color(0xFF1E183C)
+        else -> Color.White.copy(alpha = 0.97f)
     }
     val m = if (sorot) {
         modifier.shadow(18.dp, bentuk, ambientColor = Neon.Ungu, spotColor = Neon.Ungu.copy(alpha = if (gaya.gelap) 0.7f else 0.4f))

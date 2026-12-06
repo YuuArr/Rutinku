@@ -56,6 +56,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
@@ -86,11 +88,13 @@ private val PILIHAN_MENIT = listOf(15, 25, 30, 45, 60, 90)
 fun LayarFokus(vm: RutinkuViewModel, idKelompok: Int, idKegiatan: Int, kembali: () -> Unit) {
     val context = LocalContext.current
     val keadaan by Fokus.keadaan(context).collectAsStateWithLifecycle()
+    val gulirBilah = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(gulirBilah.nestedScrollConnection),
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                colors = warnaBilahKaca(),
+                colors = warnaBilahKaca(), scrollBehavior = gulirBilah,
                 title = { Text("Mode fokus", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = kembali) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Kembali") } }
             )

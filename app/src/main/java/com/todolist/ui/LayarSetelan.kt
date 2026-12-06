@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -101,7 +102,7 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(selected = tema.mode == mode, onClick = null)
-                        Text(Setelan.namaTema(mode), modifier = Modifier.padding(start = 16.dp))
+                        Text(Setelan.namaTema(mode), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 16.dp))
                     }
                 }
             }
@@ -256,8 +257,10 @@ private fun ListItemKaca(
     trailingContent: (@Composable () -> Unit)? = null
 ) {
     KartuKaca(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
+        // Huruf satu tingkat lebih kecil dari bawaan ListItem agar baris setelan tidak terasa besar
         ListItem(
-            headlineContent = headlineContent, supportingContent = supportingContent,
+            headlineContent = { ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)) { headlineContent() } },
+            supportingContent = supportingContent?.let { isi -> { ProvideTextStyle(MaterialTheme.typography.bodySmall) { isi() } } },
             leadingContent = leadingContent, trailingContent = trailingContent,
             colors = ListItemDefaults.colors(containerColor = Color.Transparent, leadingIconColor = MaterialTheme.colorScheme.secondary),
             modifier = modifier

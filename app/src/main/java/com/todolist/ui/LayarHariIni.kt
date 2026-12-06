@@ -92,8 +92,8 @@ internal fun saringLini(baris: List<BarisLini>, idKelompok: Int?): List<BarisLin
     else baris.filter { it !is BarisLini.Kegiatan || it.item.kelompok.id == idKelompok }
 
 /** Tinggi bagian header di bawah status bar; kartu Berikutnya menumpuk [TUMPUK_HEADER] ke atasnya. */
-private val TINGGI_HEADER = 150.dp
-private val TUMPUK_HEADER = 62.dp
+private val TINGGI_HEADER = 184.dp
+private val TUMPUK_HEADER = 44.dp
 
 @Composable
 fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (Int, Int) -> Unit, padding: PaddingValues) {

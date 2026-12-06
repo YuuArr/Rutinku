@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.todolist.ui.kaca.ItemNav
@@ -93,15 +95,15 @@ fun AplikasiRutinku(vm: RutinkuViewModel, bukaKelompok: Int?, bukaFokus: Boolean
         ) {
             Tab.entries.forEach { tab ->
                 composable(tab.rute) {
+                    val gulirBilah = TopAppBarDefaults.pinnedScrollBehavior()
                     Scaffold(
+                        modifier = Modifier.nestedScroll(gulirBilah.nestedScrollConnection),
                         containerColor = Color.Transparent,
                         contentWindowInsets = WindowInsets(0),
                         topBar = {
                             if (tab != Tab.HARI_INI) TopAppBar(
-                                title = { Text(tab.label) },
-                                colors = TopAppBarDefaults.topAppBarColors(
-                                    containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent
-                                )
+                                title = { Text(tab.label, fontWeight = FontWeight.Bold) },
+                                colors = warnaBilahKaca(), scrollBehavior = gulirBilah
                             )
                         },
                         bottomBar = { BilahNavigasi(nav, tab) },

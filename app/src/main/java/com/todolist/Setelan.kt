@@ -38,7 +38,7 @@ object Setelan {
             temaFlow ?: MutableStateFlow(
                 PilihanTema(
                     prefsTema(context).getInt(KUNCI_TEMA, TEMA_IKUT_SISTEM),
-                    prefs(context).getBoolean(KUNCI_WARNA_DINAMIS, true)
+                    prefs(context).getBoolean(KUNCI_WARNA_DINAMIS, false)
                 )
             ).also { temaFlow = it }
         }

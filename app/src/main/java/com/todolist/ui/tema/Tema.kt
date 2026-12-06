@@ -9,46 +9,49 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.todolist.PilihanTema
 import com.todolist.Setelan
 
-/** Skema teal (dipakai bila warna dinamis tidak tersedia/dimatikan). */
+/** Skema neon terang: ungu (utama), cyan (kedua), merah muda (ketiga) di atas latar lavender pucat. */
 val SkemaTerang: ColorScheme = lightColorScheme(
-    primary = Color(0xFF006A60), onPrimary = Color.White,
-    primaryContainer = Color(0xFF74F8E5), onPrimaryContainer = Color(0xFF00201C),
-    secondary = Color(0xFF4A635F), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCCE8E2), onSecondaryContainer = Color(0xFF05201C),
-    tertiary = Color(0xFF456179), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFCCE5FF), onTertiaryContainer = Color(0xFF001E31),
-    error = Color(0xFFBA1A1A), onError = Color.White,
-    errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFF4FBF8), onBackground = Color(0xFF171D1B),
-    surface = Color(0xFFF4FBF8), onSurface = Color(0xFF171D1B),
-    surfaceVariant = Color(0xFFDAE5E1), onSurfaceVariant = Color(0xFF3F4947),
-    outline = Color(0xFF6F7977), outlineVariant = Color(0xFFBEC9C5),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFEFF5F2),
-    surfaceContainer = Color(0xFFE9EFEC), surfaceContainerHigh = Color(0xFFE3EAE7),
-    surfaceContainerHighest = Color(0xFFDDE4E1)
+    primary = Color(0xFF6D28D9), onPrimary = Color.White,
+    primaryContainer = Color(0xFFEDE9FE), onPrimaryContainer = Color(0xFF2E1065),
+    secondary = Color(0xFF0E7490), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCFFAFE), onSecondaryContainer = Color(0xFF083344),
+    tertiary = Color(0xFFBE185D), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFCE7F3), onTertiaryContainer = Color(0xFF500724),
+    error = Color(0xFFE11D48), onError = Color.White,
+    errorContainer = Color(0xFFFFE4E6), onErrorContainer = Color(0xFF4C0519),
+    background = Color(0xFFF4F2FF), onBackground = Color(0xFF1E1B2E),
+    surface = Color(0xFFF4F2FF), onSurface = Color(0xFF1E1B2E),
+    surfaceVariant = Color(0xFFE4E0F5), onSurfaceVariant = Color(0xFF5B5870),
+    outline = Color(0xFF8A879B), outlineVariant = Color(0xFFD4D2E3),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF9F8FF),
+    surfaceContainer = Color(0xFFF1EFFC), surfaceContainerHigh = Color(0xFFEBE8F8),
+    surfaceContainerHighest = Color(0xFFE4E0F5)
 )
 
+/** Skema neon gelap: latar hampir hitam keunguan dengan aksen cyan/ungu menyala. */
 val SkemaGelap: ColorScheme = darkColorScheme(
-    primary = Color(0xFF53DBC9), onPrimary = Color(0xFF003731),
-    primaryContainer = Color(0xFF005048), onPrimaryContainer = Color(0xFF74F8E5),
-    secondary = Color(0xFFB1CCC6), onSecondary = Color(0xFF1C3531),
-    secondaryContainer = Color(0xFF334B47), onSecondaryContainer = Color(0xFFCCE8E2),
-    tertiary = Color(0xFFADCAE6), onTertiary = Color(0xFF153349),
-    tertiaryContainer = Color(0xFF2D4961), onTertiaryContainer = Color(0xFFCCE5FF),
-    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF0E1513), onBackground = Color(0xFFDDE4E1),
-    surface = Color(0xFF0E1513), onSurface = Color(0xFFDDE4E1),
-    surfaceVariant = Color(0xFF3F4947), onSurfaceVariant = Color(0xFFBEC9C5),
-    outline = Color(0xFF899390), outlineVariant = Color(0xFF3F4947),
-    surfaceContainerLowest = Color(0xFF090F0E), surfaceContainerLow = Color(0xFF171D1B),
-    surfaceContainer = Color(0xFF1B211F), surfaceContainerHigh = Color(0xFF252B2A),
-    surfaceContainerHighest = Color(0xFF303634)
+    primary = Color(0xFFC4B5FD), onPrimary = Color(0xFF2E1065),
+    primaryContainer = Color(0xFF4C1D95), onPrimaryContainer = Color(0xFFEDE9FE),
+    secondary = Color(0xFF67E8F9), onSecondary = Color(0xFF083344),
+    secondaryContainer = Color(0xFF155E75), onSecondaryContainer = Color(0xFFCFFAFE),
+    tertiary = Color(0xFFF9A8D4), onTertiary = Color(0xFF500724),
+    tertiaryContainer = Color(0xFF9D174D), onTertiaryContainer = Color(0xFFFCE7F3),
+    error = Color(0xFFFDA4AF), onError = Color(0xFF4C0519),
+    errorContainer = Color(0xFF881337), onErrorContainer = Color(0xFFFFE4E6),
+    background = Color(0xFF0D0B1A), onBackground = Color(0xFFF2F0FF),
+    surface = Color(0xFF0D0B1A), onSurface = Color(0xFFF2F0FF),
+    surfaceVariant = Color(0xFF2A2640), onSurfaceVariant = Color(0xFFB9B6D6),
+    outline = Color(0xFF7A7697), outlineVariant = Color(0xFF3A3654),
+    surfaceContainerLowest = Color(0xFF090712), surfaceContainerLow = Color(0xFF16132A),
+    surfaceContainer = Color(0xFF1C1833), surfaceContainerHigh = Color(0xFF241F3E),
+    surfaceContainerHighest = Color(0xFF2C2749)
 )
 
 /** Warna aksen kelompok (titik warna / avatar), dipilih lewat indeksWarna. */
@@ -75,5 +78,8 @@ fun TemaRutinku(pilihan: PilihanTema, isi: @Composable () -> Unit) {
         gelap -> SkemaGelap
         else -> SkemaTerang
     }
-    MaterialTheme(colorScheme = skema, content = isi)
+    val animasi = remember(context) { animasiSistemAktif(context) }
+    CompositionLocalProvider(LocalGayaKaca provides gayaKaca(gelap), LocalAnimasiDekoratif provides animasi) {
+        MaterialTheme(colorScheme = skema, content = isi)
+    }
 }

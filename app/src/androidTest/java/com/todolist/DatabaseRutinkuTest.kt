@@ -90,6 +90,28 @@ class DatabaseRutinkuTest {
     }
 
     @Test
+    fun migrasi4ke5_rutinitasLamaJadiMingguan() = runBlocking {
+        helper.createDatabase(NAMA_DB_5, 4).apply {
+            execSQL(
+                "INSERT INTO kelompok (id, posisi, judul, hariPengulangan, isNotifAktif, tampilDiNotifikasi, " +
+                    "durasiHari, waktuKadaluarsa, indeksWarna, urutanManual) VALUES (1, 0, 'Senin', '2', 1, 1, 0, NULL, 0, 0)"
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(NAMA_DB_5, 5, true).close()
+
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, DatabaseRutinku::class.java, NAMA_DB_5
+        ).build()
+        val k = db.rutinitasDao().satu(1)!!.keDomain()
+        assertEquals(JenisJadwal.MINGGUAN, k.jenisJadwal)
+        assertEquals("", k.tanggal)
+        assertEquals(0, k.intervalHari)
+        assertEquals(listOf(2), k.hariPengulangan)
+        db.close()
+    }
+
+    @Test
     fun hapusKelompok_ikutMenghapusKegiatan() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, DatabaseRutinku::class.java
@@ -109,5 +131,6 @@ class DatabaseRutinkuTest {
         const val NAMA_DB = "uji-migrasi.db"
         const val NAMA_DB_3 = "uji-migrasi-3.db"
         const val NAMA_DB_4 = "uji-migrasi-4.db"
+        const val NAMA_DB_5 = "uji-migrasi-5.db"
     }
 }

@@ -16,13 +16,14 @@ import com.todolist.data.SesiFokus
 /**
  * Database aplikasi.
  * v1: riwayat harian. v2: kelompok & kegiatan (sebelumnya JSON di SharedPreferences). v3: sesi fokus.
+ * v4: jadwal tanggal/interval kegiatan. v5: jadwal tanggal/interval di tingkat rutinitas.
  * Kelas ini sengaja tetap di paket com.todolist: lokasi skema ekspor (app/schemas) memakai nama kelasnya.
  */
 @Database(
     entities = [RiwayatKegiatan::class, KelompokEntity::class, KegiatanEntity::class, SesiFokus::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)]
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)]
 )
 @TypeConverters(KonverterRutinku::class)
 abstract class DatabaseRutinku : RoomDatabase() {

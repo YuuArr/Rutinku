@@ -19,9 +19,17 @@ data class HasilUrai(
         id = id, teks = nama, waktuJam = waktuJam,
         durasiMenit = if (waktuJam.isEmpty()) 0 else durasiMenit,
         pengingatSebelumMenit = if (waktuJam.isEmpty()) 0 else pengingatSebelumMenit,
-        hariKhusus = if (jenisJadwal == JenisJadwal.MINGGUAN) hariKhusus else emptyList(),
-        jenisJadwal = jenisJadwal, tanggal = tanggal, intervalHari = intervalHari
+        // Jadwal tanggal / setiap N hari milik rutinitas (lihat AksiRutinitas.tambahKegiatan), bukan kegiatan
+        hariKhusus = if (jenisJadwal == JenisJadwal.MINGGUAN) hariKhusus else emptyList()
     )
+
+    /** Keterangan jadwal untuk pratinjau: "20 Des" / "Tiap 3 hari" / "Sen, Kam" / "". */
+    fun teksJadwal(): String = when (jenisJadwal) {
+        JenisJadwal.MINGGUAN -> if (hariKhusus.isEmpty()) "" else DataTugas.teksHariKhusus(hariKhusus)
+        else -> DataTugas.teksJadwalKelompok(
+            KelompokTugas(0, "", mutableListOf(), jenisJadwal = jenisJadwal, tanggal = tanggal, intervalHari = intervalHari)
+        )
+    }
 }
 
 /**

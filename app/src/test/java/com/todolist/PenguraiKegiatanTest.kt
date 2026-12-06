@@ -119,7 +119,9 @@ class PenguraiKegiatanTest {
         assertEquals(3, h.intervalHari)
         assertEquals("2026-12-06", h.tanggal)
         assertEquals("Siram tanaman", h.nama)
-        assertEquals(JenisJadwal.INTERVAL, h.keKegiatan(1).jenisJadwal)
+        // Jadwal milik rutinitas: kegiatannya sendiri mingguan biasa
+        assertEquals(JenisJadwal.MINGGUAN, h.keKegiatan(1).jenisJadwal)
+        assertEquals("Tiap 3 hari", h.teksJadwal())
     }
 
     @Test

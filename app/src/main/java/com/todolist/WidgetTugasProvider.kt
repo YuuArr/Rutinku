@@ -93,7 +93,8 @@ object WidgetPrefs {
     ): Pair<KelompokTugas?, Int> {
         if (!otomatis) return (semua.find { it.id == idTetap } ?: semua.firstOrNull()) to 1
         val kandidat = semua.filter {
-            it.hariPengulangan.contains(hariIni) || (it.hariPengulangan.isEmpty() && it.isNotifAktif)
+            // Rutinitas tanggal / setiap N hari dinyalakan reset harian pada harinya: cukup lihat sakelarnya
+            if (it.hariPengulangan.isNotEmpty()) hariIni in it.hariPengulangan else it.isNotifAktif
         }.ifEmpty { semua }
         if (kandidat.isEmpty()) return null to 0
         return kandidat[indeks.mod(kandidat.size)] to kandidat.size

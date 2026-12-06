@@ -80,14 +80,21 @@ object DataTugas {
     }
 
     /** Sampai [jumlah] tanggal (mulai [dari], inklusif) kegiatan [k] muncul; mencari paling jauh 366 hari. */
-    fun kemunculanBerikutnya(k: ItemKegiatan, dari: Calendar, jumlah: Int = 3): List<Calendar> {
+    fun kemunculanBerikutnya(k: ItemKegiatan, dari: Calendar, jumlah: Int = 3): List<Calendar> =
+        kemunculanBerikutnya(dari, jumlah) { k.berlakuPada(it) }
+
+    /** Sampai [jumlah] tanggal (mulai [dari], inklusif) rutinitas berjadwal [k] menyala. */
+    fun kemunculanBerikutnya(k: KelompokTugas, dari: Calendar, jumlah: Int = 3): List<Calendar> =
+        kemunculanBerikutnya(dari, jumlah) { k.terjadwalPada(it) }
+
+    private fun kemunculanBerikutnya(dari: Calendar, jumlah: Int, cocok: (Calendar) -> Boolean): List<Calendar> {
         val hasil = mutableListOf<Calendar>()
         val hari = (dari.clone() as Calendar).apply {
             set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
         repeat(367) {
             if (hasil.size >= jumlah) return hasil
-            if (k.berlakuPada(hari)) hasil += hari.clone() as Calendar
+            if (cocok(hari)) hasil += hari.clone() as Calendar
             hari.add(Calendar.DATE, 1)
         }
         return hasil
@@ -100,21 +107,14 @@ object DataTugas {
     fun rutinitasAktifPada(kelompok: KelompokTugas, hari: Calendar): Boolean {
         val kadaluarsa = kelompok.waktuKadaluarsa
         if (kadaluarsa != null && hari.timeInMillis >= kadaluarsa) return false
-        return if (kelompok.hariPengulangan.isNotEmpty()) hari.get(Calendar.DAY_OF_WEEK) in kelompok.hariPengulangan
-        else kelompok.isNotifAktif
-    }
-
-    const val PESAN_JADWAL_TIDAK_AKTIF = "Rutinitas ini tidak aktif di tanggal tersebut, jadi kegiatan tidak akan muncul."
-
-    /** Peringatan (tidak memblokir) bila tidak satu pun dari 3 kemunculan berikutnya jatuh di hari rutinitas aktif. */
-    fun peringatanJadwal(kelompok: KelompokTugas, k: ItemKegiatan, hariIni: Calendar): String? {
-        val muncul = kemunculanBerikutnya(k, hariIni)
-        if (muncul.isEmpty()) return null
-        return if (muncul.none { rutinitasAktifPada(kelompok, it) }) PESAN_JADWAL_TIDAK_AKTIF else null
+        return if (kelompok.berjadwal()) kelompok.terjadwalPada(hari) else kelompok.isNotifAktif
     }
 
     /** Keterangan jadwal kelompok: "Sen–Jum" / "Setiap hari" / "Masa aktif 7 hari" / "Permanen". */
     fun teksJadwalKelompok(kelompok: KelompokTugas): String = when {
+        kelompok.jenisJadwal == JenisJadwal.TANGGAL ->
+            runCatching { java.time.LocalDate.parse(kelompok.tanggal) }.getOrNull()?.let { teksTanggalPendek(it) }.orEmpty()
+        kelompok.jenisJadwal == JenisJadwal.INTERVAL -> "Tiap ${kelompok.intervalHari} hari"
         kelompok.hariPengulangan.size == 7 -> "Setiap hari"
         kelompok.hariPengulangan.isNotEmpty() -> teksHariKhusus(kelompok.hariPengulangan)
         kelompok.durasiHari > 0 -> "Masa aktif ${kelompok.durasiHari} hari"
@@ -175,11 +175,47 @@ object DataTugas {
                 jenisJadwal = jenis ?: JenisJadwal.MINGGUAN, tanggal = tanggal.orEmpty()
             )
         }
+        val jenisKelompok: JenisJadwal? = kelompok.jenisJadwal
+        val tanggalKelompok: String? = kelompok.tanggal
         return kelompok.copy(
+            jenisJadwal = jenisKelompok ?: JenisJadwal.MINGGUAN, tanggal = tanggalKelompok.orEmpty(),
             judul = judulMentah.orEmpty(),
             daftarKegiatan = kegiatanBersih.toMutableList(),
             hariPengulangan = hariMentah.orEmpty().filterNotNull().toMutableList()
         )
+    }
+
+    /**
+     * Memindahkan kegiatan bertanggal / setiap N hari (format lama, jadwal di tingkat kegiatan) ke
+     * rutinitasnya sendiri: bertanggal digabung ke rutinitas Tanggal dengan tanggal sama (dibuat bila belum ada),
+     * setiap N hari selalu rutinitas baru. Mengembalikan daftar baru, atau null bila tidak ada yang dipindah.
+     */
+    fun pisahkanKegiatanBerjadwal(daftar: List<KelompokTugas>, hariIni: Calendar): List<KelompokTugas>? {
+        if (daftar.none { k -> k.daftarKegiatan.any { it.jenisJadwal != JenisJadwal.MINGGUAN } }) return null
+        val hasil = daftar.map { it.copy(daftarKegiatan = it.daftarKegiatan.toMutableList()) }.toMutableList()
+        var warna = (daftar.maxOfOrNull { it.indeksWarna } ?: -1) + 1
+        fun rutinitasBaru(keg: ItemKegiatan): KelompokTugas = KelompokTugas(
+            id = AksiRutinitas.idBaru(hasil), judul = keg.nama, daftarKegiatan = mutableListOf(),
+            indeksWarna = (warna++).mod(AksiRutinitas.JUMLAH_WARNA), jenisJadwal = keg.jenisJadwal,
+            tanggal = keg.tanggal, intervalHari = if (keg.jenisJadwal == JenisJadwal.INTERVAL) keg.intervalHari else 0
+        ).also { it.isNotifAktif = langsungAktif(it, hariIni) && !it.sudahLewat(hariIni); hasil += it }
+
+        for (asal in hasil.toList()) {
+            val pindah = asal.daftarKegiatan.filter { it.jenisJadwal != JenisJadwal.MINGGUAN }
+            if (pindah.isEmpty()) continue
+            asal.daftarKegiatan.removeAll(pindah.toSet())
+            for (keg in pindah) {
+                val tujuan = if (keg.jenisJadwal == JenisJadwal.TANGGAL) {
+                    hasil.firstOrNull { it !== asal && it.jenisJadwal == JenisJadwal.TANGGAL && it.tanggal == keg.tanggal }
+                        ?: rutinitasBaru(keg)
+                } else rutinitasBaru(keg)
+                val idBaru = (tujuan.daftarKegiatan.maxOfOrNull { it.id } ?: 0) + 1
+                tujuan.daftarKegiatan += keg.copy(
+                    id = idBaru, jenisJadwal = JenisJadwal.MINGGUAN, tanggal = "", intervalHari = 0, hariKhusus = emptyList()
+                )
+            }
+        }
+        return hasil
     }
 
     /** Jam:menit dari "HH:MM", atau null bila tidak valid. */
@@ -230,6 +266,8 @@ object DataTugas {
         kelompok: KelompokTugas,
         sekarang: Calendar = Calendar.getInstance()
     ): List<ItemKegiatan> {
+        // Rutinitas tanggal / setiap N hari tidak menyala besok: kegiatannya tetap tampil hari ini (boleh terlewat)
+        if (kelompok.jenisJadwal != JenisJadwal.MINGGUAN) return emptyList()
         val ditunda = mutableListOf<ItemKegiatan>()
         for (kegiatan in kelompok.kegiatanHariIni(sekarang)) {
             if (kegiatan.selesai || kegiatan.tidakSelesai) continue
@@ -295,24 +333,24 @@ object DataTugas {
     }
 
     /**
-     * Memulai hari baru: kelompok berjadwal hari ini di-reset & diaktifkan, kelompok berjadwal
+     * Memulai hari baru: kelompok berjadwal (hari/tanggal/interval) hari ini di-reset & diaktifkan, kelompok berjadwal
      * lain dinonaktifkan, kelompok tanpa jadwal yang masih aktif di-reset.
      * Mengembalikan ID kelompok yang berubah.
      */
-    fun mulaiHariBaru(daftar: List<KelompokTugas>, hariIni: Int): Set<Int> {
+    fun mulaiHariBaru(daftar: List<KelompokTugas>, hariIni: Calendar): Set<Int> {
         val berubah = mutableSetOf<Int>()
         for (kelompok in daftar) {
             when {
-                kelompok.hariPengulangan.contains(hariIni) -> {
+                kelompok.berjadwal() && kelompok.terjadwalPada(hariIni) -> {
                     resetStatus(kelompok)
                     kelompok.isNotifAktif = true
                     berubah += kelompok.id
                 }
-                kelompok.hariPengulangan.isNotEmpty() && kelompok.isNotifAktif -> {
+                kelompok.berjadwal() && kelompok.isNotifAktif -> {
                     kelompok.isNotifAktif = false
                     berubah += kelompok.id
                 }
-                kelompok.hariPengulangan.isEmpty() && kelompok.isNotifAktif -> {
+                !kelompok.berjadwal() && kelompok.isNotifAktif -> {
                     resetStatus(kelompok)
                     berubah += kelompok.id
                 }
@@ -351,8 +389,8 @@ object DataTugas {
     }
 
     /** Kelompok baru/diedit langsung aktif bila tanpa jadwal hari, atau hari ini termasuk jadwalnya. */
-    fun langsungAktif(kelompok: KelompokTugas, hariIni: Int): Boolean =
-        kelompok.hariPengulangan.isEmpty() || hariIni in kelompok.hariPengulangan
+    fun langsungAktif(kelompok: KelompokTugas, hariIni: Calendar): Boolean =
+        !kelompok.berjadwal() || kelompok.terjadwalPada(hariIni)
 
     /** Urutan otomatis: berjam dulu menurut jam, tanpa jam di akhir. */
     fun urutkanMenurutJam(daftar: List<ItemKegiatan>): MutableList<ItemKegiatan> =

@@ -55,7 +55,7 @@ object AksiRutinitas {
 
         val (daftar, berubah) = repo(context).ubahSemua { semua ->
             DataTugas.terapkanMasaAktifDanTerlewat(semua, sekarang) +
-                DataTugas.mulaiHariBaru(semua, sekarang.get(Calendar.DAY_OF_WEEK))
+                DataTugas.mulaiHariBaru(semua, sekarang)
         }
         prefs.edit().putString(KUNCI_TANGGAL_RESET, tanggalHariIni).apply()
         daftar.filter { it.id in berubah }.forEach { selaraskan(context, it) }
@@ -69,8 +69,22 @@ object AksiRutinitas {
         }
     }
 
+    /**
+     * Sekali setelah update: kegiatan bertanggal / setiap N hari di dalam rutinitas dipindah ke rutinitasnya
+     * sendiri (lihat [DataTugas.pisahkanKegiatanBerjadwal]). Tidak melakukan apa pun bila tidak ada yang dipindah.
+     */
+    private suspend fun pisahkanJadwalLama(context: Context) {
+        val lama = repo(context).semua()
+        val baru = DataTugas.pisahkanKegiatanBerjadwal(lama, Calendar.getInstance()) ?: return
+        // Alarm lama memakai ID kegiatan yang dipindah: batalkan sebelum data diganti
+        lama.forEach { Penjadwal.batalkanAlarmKelompok(context, it) }
+        repo(context).gantiSemua(baru)
+        baru.forEach { selaraskan(context, it) }
+    }
+
     /** Rutinitas harian saat aplikasi dibuka / receiver sistem berjalan. */
     suspend fun pemeliharaan(context: Context) {
+        pisahkanJadwalLama(context)
         jalankanResetHarianBilaPerlu(context, dariAlarmTengahMalam = false)
         segarkanStatus(context)
         Penjadwal.jadwalkanPengecekanTengahMalam(context)
@@ -152,8 +166,8 @@ object AksiRutinitas {
             kelompok.daftarKegiatan.clear()
             kelompok.daftarKegiatan.addAll(terurut)
         }
-        if (kelompok.hariPengulangan.isNotEmpty()) kelompok.durasiHari = 0
-        kelompok.isNotifAktif = DataTugas.langsungAktif(kelompok, sekarang.get(Calendar.DAY_OF_WEEK))
+        if (kelompok.berjadwal()) kelompok.durasiHari = 0
+        kelompok.isNotifAktif = DataTugas.langsungAktif(kelompok, sekarang)
         kelompok.waktuKadaluarsa = DataTugas.hitungWaktuKadaluarsa(kelompok.durasiHari, sekarang)
         val ditunda = if (kelompok.isNotifAktif) DataTugas.tundaKegiatanYangSudahLewat(kelompok, sekarang) else emptyList()
         repo(context).simpan(kelompok)
@@ -163,11 +177,31 @@ object AksiRutinitas {
 
     /**
      * Tambah cepat: menambahkan satu kegiatan ke kelompok [idKelompok], atau ke rutinitas baru
-     * "Kegiatan harian" (tanpa batas, langsung aktif) bila null. Kegiatan yang jamnya hari ini
-     * sudah lewat baru berlaku besok. Mengembalikan kelompok tujuan dan apakah kegiatan ditunda.
+     * "Kegiatan harian" (tanpa batas, langsung aktif) bila null. Kalimat bertanggal masuk ke rutinitas
+     * Tanggal yang sama (dibuat bila belum ada); "tiap N hari" selalu rutinitas baru mulai hari ini.
+     * Kegiatan yang jamnya hari ini sudah lewat baru berlaku besok. Mengembalikan kelompok tujuan
+     * dan apakah kegiatan ditunda.
      */
-    suspend fun tambahKegiatan(context: Context, idKelompok: Int?, hasil: HasilUrai): Pair<KelompokTugas, Boolean>? {
+    suspend fun tambahKegiatan(context: Context, idKelompokPilihan: Int?, hasil: HasilUrai): Pair<KelompokTugas, Boolean>? {
         val sekarang = Calendar.getInstance()
+        var idKelompok = idKelompokPilihan
+        if (hasil.jenisJadwal != JenisJadwal.MINGGUAN) {
+            val semua = repo(context).semua()
+            val sama = if (hasil.jenisJadwal == JenisJadwal.TANGGAL) {
+                semua.firstOrNull { it.jenisJadwal == JenisJadwal.TANGGAL && it.tanggal == hasil.tanggal }
+            } else null
+            if (sama == null) {
+                val baru = KelompokTugas(
+                    id = idBaru(semua), judul = hasil.nama,
+                    daftarKegiatan = mutableListOf(hasil.keKegiatan(1)),
+                    indeksWarna = semua.size.mod(JUMLAH_WARNA),
+                    jenisJadwal = hasil.jenisJadwal, tanggal = hasil.tanggal,
+                    intervalHari = if (hasil.jenisJadwal == JenisJadwal.INTERVAL) hasil.intervalHari else 0
+                )
+                return baru to simpanKelompok(context, baru).isNotEmpty()
+            }
+            idKelompok = sama.id
+        }
         if (idKelompok == null) {
             val semua = repo(context).semua()
             val baru = KelompokTugas(
@@ -181,11 +215,11 @@ object AksiRutinitas {
         var ditunda = false
         val kelompok = repo(context).ubah(idKelompok) { k ->
             val keg = hasil.keKegiatan((k.daftarKegiatan.maxOfOrNull { it.id } ?: 0) + 1)
-            if (k.isNotifAktif) {
+            if (k.isNotifAktif && k.jenisJadwal == JenisJadwal.MINGGUAN) {
                 val batas = DataTugas.hitungBatasWaktu(keg, sekarang)
                 if (batas != null && sekarang.after(batas) && keg.berlakuPada(sekarang)) {
                     keg.berlakuMulai = sekarang.timeInMillis
-                    ditunda = keg.jenisJadwal == JenisJadwal.MINGGUAN
+                    ditunda = true
                 }
             }
             k.daftarKegiatan.add(keg)

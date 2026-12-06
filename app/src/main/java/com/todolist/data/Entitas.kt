@@ -24,7 +24,10 @@ data class KelompokEntity(
     val durasiHari: Int,
     val waktuKadaluarsa: Long?,
     val indeksWarna: Int,
-    val urutanManual: Boolean
+    val urutanManual: Boolean,
+    @ColumnInfo(defaultValue = "MINGGUAN") val jenisJadwal: String = JenisJadwal.MINGGUAN.name,
+    @ColumnInfo(defaultValue = "") val tanggal: String = "",
+    @ColumnInfo(defaultValue = "0") val intervalHari: Int = 0
 )
 
 /** Satu kegiatan milik kelompok. ID kegiatan unik di dalam kelompoknya saja. */
@@ -87,7 +90,10 @@ fun KelompokDenganKegiatan.keDomain(): KelompokTugas = KelompokTugas(
     durasiHari = kelompok.durasiHari,
     waktuKadaluarsa = kelompok.waktuKadaluarsa,
     indeksWarna = kelompok.indeksWarna,
-    urutanManual = kelompok.urutanManual
+    urutanManual = kelompok.urutanManual,
+    jenisJadwal = runCatching { JenisJadwal.valueOf(kelompok.jenisJadwal) }.getOrDefault(JenisJadwal.MINGGUAN),
+    tanggal = kelompok.tanggal,
+    intervalHari = kelompok.intervalHari
 )
 
 fun KegiatanEntity.keDomain(): ItemKegiatan = ItemKegiatan(
@@ -116,7 +122,10 @@ fun KelompokTugas.keEntitas(posisi: Int): KelompokEntity = KelompokEntity(
     durasiHari = durasiHari,
     waktuKadaluarsa = waktuKadaluarsa,
     indeksWarna = indeksWarna,
-    urutanManual = urutanManual
+    urutanManual = urutanManual,
+    jenisJadwal = jenisJadwal.name,
+    tanggal = tanggal,
+    intervalHari = intervalHari
 )
 
 fun ItemKegiatan.keEntitas(idKelompok: Int, posisi: Int): KegiatanEntity = KegiatanEntity(

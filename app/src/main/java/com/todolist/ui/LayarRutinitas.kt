@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +77,7 @@ fun LayarRutinitas(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, padding: Pad
         }
         return
     }
+    val (lewat, berlaku) = semua.partition { it.sudahLewat(sekarang) }
     LazyColumn(
         contentPadding = PaddingValues(
             start = 16.dp, end = 16.dp,
@@ -83,10 +86,10 @@ fun LayarRutinitas(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, padding: Pad
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        itemsIndexed(semua, key = { _, k -> k.id }) { i, k ->
+        itemsIndexed(berlaku, key = { _, k -> k.id }) { i, k ->
             KartuRutinitas(
                 kelompok = k, sekarang = sekarang, streak = streak[k.id] ?: 0,
-                bisaNaik = i > 0, bisaTurun = i < semua.lastIndex,
+                bisaNaik = i > 0, bisaTurun = i < berlaku.lastIndex,
                 onBuka = { bukaDetail(k.id) },
                 onAktif = { vm.aturAktif(k.id, it) },
                 onTampilNotif = { vm.aturTampilNotif(k.id, !k.tampilDiNotifikasi) },
@@ -95,6 +98,20 @@ fun LayarRutinitas(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, padding: Pad
                 onPindah = { vm.pindah(k.id, it) },
                 modifier = Modifier.munculBertahap(i)
             )
+        }
+        if (lewat.isNotEmpty()) {
+            item(key = "judul-lewat") { JudulBagianKaca("Sudah lewat", Modifier.padding(start = 0.dp)) }
+            items(lewat, key = { it.id }) { k ->
+                // Rutinitas satu tanggal yang tanggalnya lewat: disimpan, pudar; ketuk untuk ubah tanggal / hapus
+                KartuKaca(onClick = { bukaDetail(k.id) }, modifier = Modifier.fillMaxWidth().alpha(0.5f)) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TitikWarna(warnaAksen(k.indeksWarna))
+                        Spacer(Modifier.width(12.dp))
+                        Text(k.judul, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(DataTugas.teksJadwalKelompok(k), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
     }
 

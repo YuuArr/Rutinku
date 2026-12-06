@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.todolist.DataTugas
 import com.todolist.HasilUrai
+import com.todolist.JenisJadwal
 import com.todolist.KelompokTugas
 import com.todolist.PenguraiKegiatan
 import com.todolist.ui.tema.LocalGayaKaca
@@ -45,7 +46,7 @@ import com.todolist.ui.tema.warnaAksen
 fun ringkasanUrai(h: HasilUrai): List<String> = listOfNotNull(
     h.waktuJam.takeIf { it.isNotEmpty() },
     h.durasiMenit.takeIf { it > 0 }?.let { DataTugas.teksDurasi(it) },
-    DataTugas.teksJadwal(h.keKegiatan(0)).takeIf { it.isNotEmpty() },
+    h.teksJadwal().takeIf { it.isNotEmpty() },
     h.pengingatSebelumMenit.takeIf { it > 0 }?.let { "ingatkan $it mnt sebelum" }
 )
 
@@ -107,7 +108,13 @@ fun KolomTambahCepat(
                     AssistChip(onClick = {}, label = { Text(hasil.nama) })
                     ringkasanUrai(hasil).forEach { AssistChip(onClick = {}, label = { Text(it) }) }
                 }
-                if (tampilTujuan) Box {
+                val jadwalSendiri = hasil != null && hasil.jenisJadwal != JenisJadwal.MINGGUAN
+                if (tampilTujuan && jadwalSendiri) {
+                    Text(
+                        "masuk rutinitas ${hasil?.teksJadwal()}", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                } else if (tampilTujuan) Box {
                     TextButton(onClick = { menu = true }) {
                         if (tujuan != null) TitikWarna(warnaAksen(tujuan.indeksWarna), 8)
                         Text(" ke ${tujuan?.judul ?: "rutinitas baru"}", maxLines = 1)

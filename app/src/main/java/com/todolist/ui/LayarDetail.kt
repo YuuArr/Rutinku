@@ -53,10 +53,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.todolist.DataTugas
+import com.todolist.JenisJadwal
 import com.todolist.DataTugas.StatusKegiatan
 import com.todolist.kegiatanHariIni
 import com.todolist.ui.tema.warnaAksen
@@ -79,11 +82,13 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
     // Kelompok dihapus (dari sini atau tempat lain): kembali
     LaunchedEffect(daftar, kelompok) { if (daftar != null && kelompok == null) kembali() }
 
+    val gulirBilah = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(gulirBilah.nestedScrollConnection),
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                colors = warnaBilahKaca(),
+                colors = warnaBilahKaca(), scrollBehavior = gulirBilah,
                 title = { Text(kelompok?.judul.orEmpty(), maxLines = 1, fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = kembali) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Kembali") } },
                 actions = {
@@ -125,9 +130,7 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
                 Saring.TERLEWAT -> status[it.id] == StatusKegiatan.TERLEWAT
             }
         }
-        val bukanHariIni = kelompok.daftarKegiatan.filter { k -> hariIni.none { it.id == k.id } }
-        // Kegiatan satu tanggal yang tanggalnya sudah lewat: disimpan, tampil pudar paling bawah
-        val (sudahLewat, lainHari) = bukanHariIni.partition { it.sudahLewat(sekarang) }
+        val lainHari = kelompok.daftarKegiatan.filter { k -> hariIni.none { it.id == k.id } }
 
         LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp)) {
             item {
@@ -180,8 +183,15 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
             }
             if (!kelompok.isNotifAktif) {
                 item {
+                    val berikut = if (kelompok.jenisJadwal != JenisJadwal.MINGGUAN) {
+                        DataTugas.kemunculanBerikutnya(kelompok, sekarang, 1).firstOrNull()
+                    } else null
                     Text(
-                        "Rutinitas ini tidak aktif hari ini. Nyalakan sakelar Aktif untuk mulai mencentang.",
+                        when {
+                            kelompok.sudahLewat(sekarang) -> "Tanggal rutinitas ini sudah lewat. Ubah tanggalnya atau hapus rutinitas ini."
+                            berikut != null -> "Rutinitas ini aktif otomatis pada ${DataTugas.teksTanggalPendek(berikut)}."
+                            else -> "Rutinitas ini tidak aktif hari ini. Nyalakan sakelar Aktif untuk mulai mencentang."
+                        },
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                     )
@@ -213,24 +223,6 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
                             listOf(DataTugas.teksRentangJam(keg), DataTugas.teksJadwal(keg)).filter { it.isNotEmpty() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                }
-            }
-            if (sudahLewat.isNotEmpty() && saring == Saring.SEMUA) {
-                item { JudulBagianKaca("Sudah lewat") }
-                items(sudahLewat, key = { "lewat-${it.id}" }) { keg ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { ubah(id) }.padding(horizontal = 20.dp, vertical = 8.dp).alpha(0.5f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(keg.nama, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                listOf(DataTugas.teksRentangJam(keg), DataTugas.teksJadwal(keg)).filter { it.isNotEmpty() }.joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Label("Sudah lewat", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

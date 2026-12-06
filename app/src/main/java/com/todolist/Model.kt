@@ -68,8 +68,45 @@ data class KelompokTugas(
     var waktuKadaluarsa: Long? = null,
     var indeksWarna: Int = -1,
     // true = urutan kegiatan diatur pengguna (diseret), bukan diurutkan otomatis menurut jam
-    var urutanManual: Boolean = false
-)
+    var urutanManual: Boolean = false,
+    // MINGGUAN = hari tertentu / masa aktif / tanpa batas (perilaku lama); TANGGAL / INTERVAL = jadwal sendiri
+    var jenisJadwal: JenisJadwal = JenisJadwal.MINGGUAN,
+    // TANGGAL: tanggal rutinitas; INTERVAL: tanggal mulai. Format "yyyy-MM-dd".
+    var tanggal: String = "",
+    var intervalHari: Int = 0
+) {
+    /** Rutinitas yang menyala/mati otomatis menurut jadwal (hari tertentu, tanggal, atau setiap N hari). */
+    fun berjadwal(): Boolean = jenisJadwal != JenisJadwal.MINGGUAN || hariPengulangan.isNotEmpty()
+
+    /** Apakah [hari] termasuk jadwal rutinitas berjadwal. Rutinitas tanpa jadwal: selalu false. */
+    fun terjadwalPada(hari: Calendar): Boolean = when (jenisJadwal) {
+        JenisJadwal.MINGGUAN -> hari.get(Calendar.DAY_OF_WEEK) in hariPengulangan
+        else -> cocokTanggalAtauInterval(jenisJadwal, tanggal, intervalHari, hari)
+    }
+
+    /** Rutinitas satu tanggal yang tanggalnya sudah lewat dari [hariIni] (disimpan tapi disembunyikan). */
+    fun sudahLewat(hariIni: Calendar): Boolean {
+        if (jenisJadwal != JenisJadwal.TANGGAL) return false
+        val t = parseTanggal(tanggal) ?: return false
+        return t.isBefore(hariIni.keLocalDate())
+    }
+}
+
+private fun parseTanggal(teks: String): LocalDate? = runCatching { LocalDate.parse(teks) }.getOrNull()
+
+/** Aturan bersama jadwal TANGGAL (sama dengan [tanggal]) dan INTERVAL (setiap [interval] hari sejak [tanggal]). */
+internal fun cocokTanggalAtauInterval(jenis: JenisJadwal, tanggal: String, interval: Int, hari: Calendar): Boolean {
+    val acuan = parseTanggal(tanggal) ?: return false
+    return when (jenis) {
+        JenisJadwal.MINGGUAN -> false
+        JenisJadwal.TANGGAL -> acuan == hari.keLocalDate()
+        JenisJadwal.INTERVAL -> {
+            if (interval <= 0) return false
+            val selisih = ChronoUnit.DAYS.between(acuan, hari.keLocalDate())
+            selisih >= 0 && selisih % interval == 0L
+        }
+    }
+}
 
 /** Kegiatan yang berlaku pada hari [kalender] (default: hari ini). */
 fun KelompokTugas.kegiatanHariIni(kalender: Calendar = Calendar.getInstance()): List<ItemKegiatan> {

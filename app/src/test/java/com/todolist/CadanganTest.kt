@@ -67,26 +67,38 @@ class CadanganTest {
     }
 
     @Test
-    fun cadanganV3_jadwalBolakBalik() {
+    fun cadanganV4_jadwalRutinitasBolakBalik() {
         val data = DataCadangan(
             tanggal = "2026-12-06",
             kelompok = listOf(
-                KelompokTugas(
-                    1, "Rumah", mutableListOf(
-                        ItemKegiatan(1, "Bayar listrik", jenisJadwal = JenisJadwal.TANGGAL, tanggal = "2026-12-20"),
-                        ItemKegiatan(2, "Siram", jenisJadwal = JenisJadwal.INTERVAL, tanggal = "2026-12-06", intervalHari = 3)
-                    )
-                )
+                KelompokTugas(1, "Kerja bakti", mutableListOf(ItemKegiatan(1, "Sapu")), jenisJadwal = JenisJadwal.TANGGAL, tanggal = "2026-12-20"),
+                KelompokTugas(2, "Siram", mutableListOf(ItemKegiatan(1, "Siram")), jenisJadwal = JenisJadwal.INTERVAL, tanggal = "2026-12-06", intervalHari = 3)
             ),
             riwayat = emptyList()
         )
         val json = Cadangan.keJson(data)
-        assertTrue(Regex("\"versi\":\\s*3").containsMatchIn(json))
-        val keg = Cadangan.dariJson(json)!!.kelompok[0].daftarKegiatan
-        assertEquals(JenisJadwal.TANGGAL, keg[0].jenisJadwal)
-        assertEquals("2026-12-20", keg[0].tanggal)
-        assertEquals(JenisJadwal.INTERVAL, keg[1].jenisJadwal)
-        assertEquals(3, keg[1].intervalHari)
+        assertTrue(Regex("\"versi\":\\s*4").containsMatchIn(json))
+        val k = Cadangan.dariJson(json)!!.kelompok
+        assertEquals(JenisJadwal.TANGGAL, k[0].jenisJadwal)
+        assertEquals("2026-12-20", k[0].tanggal)
+        assertEquals(JenisJadwal.INTERVAL, k[1].jenisJadwal)
+        assertEquals(3, k[1].intervalHari)
+    }
+
+    @Test
+    fun cadanganV3_kegiatanBertanggal_dipindahKeRutinitasSendiri() {
+        val json = """
+            {"aplikasi":"Rutinku","versi":3,"tanggal":"2026-12-06",
+             "kelompok":[{"id":1,"judul":"Senin","hariPengulangan":[2],"daftarKegiatan":[
+               {"id":1,"teks":"Olahraga"},
+               {"id":2,"teks":"Kerja bakti","jenisJadwal":"TANGGAL","tanggal":"2026-12-20"}]}],
+             "riwayat":[]}
+        """.trimIndent()
+        val k = Cadangan.dariJson(json)!!.kelompok
+        assertEquals(2, k.size)
+        assertEquals(listOf("Olahraga"), k[0].daftarKegiatan.map { it.nama })
+        assertEquals(JenisJadwal.TANGGAL, k[1].jenisJadwal)
+        assertEquals("Kerja bakti", k[1].judul)
     }
 
     @Test

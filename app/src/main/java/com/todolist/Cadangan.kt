@@ -18,7 +18,7 @@ data class DataCadangan(
 ) {
     companion object {
         const val NAMA_APLIKASI = "Rutinku"
-        const val VERSI_FORMAT = 3
+        const val VERSI_FORMAT = 4
     }
 }
 
@@ -45,7 +45,9 @@ object Cadangan {
         val versi = obj.get("versi")?.takeIf { it.isJsonPrimitive }?.asInt ?: return null
         if (versi > DataCadangan.VERSI_FORMAT) return null
 
-        val kelompok = obj.get("kelompok")?.let { DataTugas.parseDaftarKelompok(it.toString()) } ?: return null
+        val kelompokMentah = obj.get("kelompok")?.let { DataTugas.parseDaftarKelompok(it.toString()) } ?: return null
+        // Cadangan v3 bisa berisi kegiatan bertanggal di dalam rutinitas mingguan: pindahkan ke rutinitasnya sendiri
+        val kelompok = DataTugas.pisahkanKegiatanBerjadwal(kelompokMentah, java.util.Calendar.getInstance()) ?: kelompokMentah
         val riwayat = obj.get("riwayat")?.let { bacaRiwayat(it) } ?: emptyList()
         val sesiFokus = obj.get("sesiFokus")?.let { bacaSesiFokus(it) } ?: emptyList()
         val tanggal = obj.get("tanggal")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()

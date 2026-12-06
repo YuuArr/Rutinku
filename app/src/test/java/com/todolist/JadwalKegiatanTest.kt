@@ -119,20 +119,6 @@ class JadwalKegiatanTest {
     }
 
     @Test
-    fun peringatan_tanggalDiLuarHariRutinitas() {
-        val seninJumat = listOf(Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
-        val k = KelompokTugas(1, "Sekolah", mutableListOf(), hariPengulangan = seninJumat.toMutableList())
-        val sabtu = ItemKegiatan(1, "a", jenisJadwal = JenisJadwal.TANGGAL, tanggal = "2026-12-19")
-        val jumat = ItemKegiatan(2, "b", jenisJadwal = JenisJadwal.TANGGAL, tanggal = "2026-12-18")
-        val hariIni = tgl(2026, 12, 6)
-        assertEquals(
-            "Rutinitas ini tidak aktif di tanggal tersebut, jadi kegiatan tidak akan muncul.",
-            DataTugas.peringatanJadwal(k, sabtu, hariIni)
-        )
-        assertEquals(null, DataTugas.peringatanJadwal(k, jumat, hariIni))
-    }
-
-    @Test
     fun rutinitasAktifPada_aturan() {
         val hari = tgl(2026, 12, 7) // Senin
         assertFalse(DataTugas.rutinitasAktifPada(KelompokTugas(1, "a", mutableListOf(), isNotifAktif = false), hari))

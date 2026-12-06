@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -20,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +38,7 @@ import com.todolist.DataTugas
 import com.todolist.HasilUrai
 import com.todolist.KelompokTugas
 import com.todolist.PenguraiKegiatan
+import com.todolist.ui.tema.LocalGayaKaca
 import com.todolist.ui.tema.warnaAksen
 
 /** Ringkasan hasil urai sebagai teks pendek ("06:00 · 30 mnt · Sen, Kam"). */
@@ -62,6 +65,7 @@ fun KolomTambahCepat(
     var idTujuan by rememberSaveable { mutableStateOf<Int?>(null) }
     var menu by remember { mutableStateOf(false) }
     val hasil = remember(teks) { PenguraiKegiatan.urai(teks) }
+    val gaya = LocalGayaKaca.current
     val tujuan = daftar.find { it.id == idTujuan } ?: daftar.firstOrNull { it.isNotifAktif } ?: daftar.firstOrNull()
 
     fun kirim() {
@@ -84,6 +88,12 @@ fun KolomTambahCepat(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { kirim() }),
             label = { Text("Tambah cepat") },
+            shape = RoundedCornerShape(18.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = gaya.isiKartu, unfocusedContainerColor = gaya.isiKartu,
+                unfocusedBorderColor = gaya.tepiKartu, focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                focusedLeadingIconColor = MaterialTheme.colorScheme.secondary
+            ),
             modifier = Modifier.fillMaxWidth()
         )
         if (teks.isNotBlank()) {

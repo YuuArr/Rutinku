@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,9 @@ import com.todolist.DataTugas.StatusKegiatan
 import com.todolist.ItemKegiatan
 import com.todolist.PrediksiRisiko
 import com.todolist.Risiko
+import com.todolist.ui.kaca.CentangBulat
+import com.todolist.ui.kaca.KartuKaca
+import com.todolist.ui.tema.LocalGayaKaca
 
 /** Label kecil berwarna (status, streak, jadwal). */
 @Composable
@@ -69,8 +73,9 @@ fun TitikWarna(warna: Color, ukuran: Int = 10) {
 }
 
 /**
- * Satu baris kegiatan yang bisa dicentang: jam di kiri, nama + keterangan di tengah, status di kanan.
- * [keterangan] opsional (mis. nama kelompok di lini waktu Hari ini).
+ * Satu baris kegiatan berbentuk kartu kaca: jam di kiri, garis warna rutinitas, nama + keterangan
+ * di tengah, centang bulat di kanan. [keterangan] opsional (mis. nama kelompok di lini waktu Hari ini);
+ * [warnaKeterangan] juga menjadi warna garis vertikal.
  */
 @Composable
 fun BarisKegiatan(
@@ -86,77 +91,90 @@ fun BarisKegiatan(
     risiko: Risiko? = null
 ) {
     val selesai = status == StatusKegiatan.SELESAI
+    val bisaDicentang = status != StatusKegiatan.DITUNDA
     val rawan = risiko != null && risiko.peluang >= PrediksiRisiko.AMBANG_RAWAN &&
         (status == StatusKegiatan.MENUNGGU || status == StatusKegiatan.BERLANGSUNG)
-    val bisaDicentang = status != StatusKegiatan.DITUNDA
-    Row(
-        modifier = modifier.fillMaxWidth()
-            .clickable(enabled = bisaDicentang) { onCentang(!selesai) }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val gaya = LocalGayaKaca.current
+    val garis = warnaKeterangan ?: MaterialTheme.colorScheme.primary
+    KartuKaca(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        onClick = if (bisaDicentang) ({ onCentang(!selesai) }) else null,
+        bentuk = RoundedCornerShape(18.dp)
     ) {
-        Column(Modifier.width(52.dp)) {
-            Text(
-                kegiatan.waktuJam.ifEmpty { "—" },
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = if (status == StatusKegiatan.BERLANGSUNG) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (kegiatan.durasiMenit > 0) {
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.width(46.dp)) {
                 Text(
-                    DataTugas.teksDurasi(kegiatan.durasiMenit),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    kegiatan.waktuJam.ifEmpty { "—" },
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (status == StatusKegiatan.BERLANGSUNG) MaterialTheme.colorScheme.secondary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (kegiatan.durasiMenit > 0) {
+                    Text(
+                        DataTugas.teksDurasi(kegiatan.durasiMenit),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                kegiatan.nama,
-                style = MaterialTheme.typography.bodyLarge,
-                textDecoration = if (selesai) TextDecoration.LineThrough else null,
-                color = if (selesai) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                maxLines = 2, overflow = TextOverflow.Ellipsis
+            Box(
+                Modifier.padding(end = 10.dp).width(4.dp).fillMaxHeight().clip(RoundedCornerShape(4.dp))
+                    .background(if (selesai) garis.copy(alpha = 0.35f) else garis)
             )
-            if (keterangan != null || bentrok != null || rawan || status != StatusKegiatan.MENUNGGU && status != StatusKegiatan.SELESAI) {
-                Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (keterangan != null) {
-                        if (warnaKeterangan != null) TitikWarna(warnaKeterangan, 8)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    kegiatan.nama,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    textDecoration = if (selesai) TextDecoration.LineThrough else null,
+                    color = if (selesai) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+                if (keterangan != null || bentrok != null || rawan || status != StatusKegiatan.MENUNGGU && status != StatusKegiatan.SELESAI) {
+                    Spacer(Modifier.height(2.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (keterangan != null) {
+                            Text(
+                                keterangan, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
+                            )
+                        }
+                        LabelStatus(status)
+                        if (bentrok != null && status != StatusKegiatan.SELESAI) {
+                            Label("Bentrok: $bentrok", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                        }
+                    }
+                }
+                if (rawan) {
+                    Text(
+                        "⚠ Rawan terlewat", style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold, color = gaya.teksRawan
+                    )
+                }
+                if (tampilCatatan && kegiatan.catatan.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.Notes, contentDescription = null, modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(4.dp))
                         Text(
-                            keterangan, style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
+                            kegiatan.catatan, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
                     }
-                    LabelStatus(status)
-                    if (bentrok != null && status != StatusKegiatan.SELESAI) {
-                        Label("Bentrok: $bentrok", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
-                    }
-                    if (rawan) {
-                        Label("Rawan terlewat", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-                    }
                 }
             }
-            if (tampilCatatan && kegiatan.catatan.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.Notes, contentDescription = null, modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        kegiatan.catatan, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis
-                    )
-                }
+            if (onFokus != null) {
+                IconButton(onClick = onFokus) { Icon(Icons.Outlined.Timer, contentDescription = "Mulai fokus") }
             }
+            CentangBulat(selesai, bisaDicentang, onCentang)
         }
-        if (onFokus != null) {
-            IconButton(onClick = onFokus) { Icon(Icons.Outlined.Timer, contentDescription = "Mulai fokus") }
-        }
-        Checkbox(checked = selesai, onCheckedChange = onCentang, enabled = bisaDicentang)
     }
 }
 

@@ -45,7 +45,7 @@ import com.todolist.ui.tema.warnaAksen
 fun ringkasanUrai(h: HasilUrai): List<String> = listOfNotNull(
     h.waktuJam.takeIf { it.isNotEmpty() },
     h.durasiMenit.takeIf { it > 0 }?.let { DataTugas.teksDurasi(it) },
-    h.hariKhusus.takeIf { it.isNotEmpty() }?.let { DataTugas.teksHariKhusus(it) },
+    DataTugas.teksJadwal(h.keKegiatan(0)).takeIf { it.isNotEmpty() },
     h.pengingatSebelumMenit.takeIf { it > 0 }?.let { "ingatkan $it mnt sebelum" }
 )
 

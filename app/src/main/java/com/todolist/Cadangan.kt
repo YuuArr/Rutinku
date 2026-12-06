@@ -18,7 +18,7 @@ data class DataCadangan(
 ) {
     companion object {
         const val NAMA_APLIKASI = "Rutinku"
-        const val VERSI_FORMAT = 2
+        const val VERSI_FORMAT = 3
     }
 }
 

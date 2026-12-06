@@ -1,5 +1,6 @@
 package com.todolist.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -8,6 +9,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Relation
 import androidx.room.TypeConverter
 import com.todolist.ItemKegiatan
+import com.todolist.JenisJadwal
 import com.todolist.KelompokTugas
 
 /** Satu kelompok rutinitas. [posisi] = urutan tampil di daftar. */
@@ -51,7 +53,10 @@ data class KegiatanEntity(
     val berlakuMulai: Long,
     val pengingatSebelumMenit: Int,
     val hariKhusus: List<Int>,
-    val catatan: String
+    val catatan: String,
+    @ColumnInfo(defaultValue = "MINGGUAN") val jenisJadwal: String = JenisJadwal.MINGGUAN.name,
+    @ColumnInfo(defaultValue = "") val tanggal: String = "",
+    @ColumnInfo(defaultValue = "0") val intervalHari: Int = 0
 )
 
 data class KelompokDenganKegiatan(
@@ -95,7 +100,10 @@ fun KegiatanEntity.keDomain(): ItemKegiatan = ItemKegiatan(
     pengingatSebelumMenit = pengingatSebelumMenit,
     durasiMenit = durasiMenit,
     hariKhusus = hariKhusus,
-    catatan = catatan
+    catatan = catatan,
+    jenisJadwal = runCatching { JenisJadwal.valueOf(jenisJadwal) }.getOrDefault(JenisJadwal.MINGGUAN),
+    tanggal = tanggal,
+    intervalHari = intervalHari
 )
 
 fun KelompokTugas.keEntitas(posisi: Int): KelompokEntity = KelompokEntity(
@@ -123,5 +131,8 @@ fun ItemKegiatan.keEntitas(idKelompok: Int, posisi: Int): KegiatanEntity = Kegia
     berlakuMulai = berlakuMulai,
     pengingatSebelumMenit = pengingatSebelumMenit,
     hariKhusus = hariKhusus.toList(),
-    catatan = catatan
+    catatan = catatan,
+    jenisJadwal = jenisJadwal.name,
+    tanggal = tanggal,
+    intervalHari = intervalHari
 )

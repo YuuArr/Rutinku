@@ -65,4 +65,40 @@ class CadanganTest {
         Cadangan.bersihkanStatusBila(data.kelompok, data.tanggal, "2026-12-06")
         assertFalse(data.kelompok[0].daftarKegiatan[0].selesai)
     }
+
+    @Test
+    fun cadanganV3_jadwalBolakBalik() {
+        val data = DataCadangan(
+            tanggal = "2026-12-06",
+            kelompok = listOf(
+                KelompokTugas(
+                    1, "Rumah", mutableListOf(
+                        ItemKegiatan(1, "Bayar listrik", jenisJadwal = JenisJadwal.TANGGAL, tanggal = "2026-12-20"),
+                        ItemKegiatan(2, "Siram", jenisJadwal = JenisJadwal.INTERVAL, tanggal = "2026-12-06", intervalHari = 3)
+                    )
+                )
+            ),
+            riwayat = emptyList()
+        )
+        val json = Cadangan.keJson(data)
+        assertTrue(Regex("\"versi\":\\s*3").containsMatchIn(json))
+        val keg = Cadangan.dariJson(json)!!.kelompok[0].daftarKegiatan
+        assertEquals(JenisJadwal.TANGGAL, keg[0].jenisJadwal)
+        assertEquals("2026-12-20", keg[0].tanggal)
+        assertEquals(JenisJadwal.INTERVAL, keg[1].jenisJadwal)
+        assertEquals(3, keg[1].intervalHari)
+    }
+
+    @Test
+    fun cadanganV2_tanpaFieldJadwal_jadiMingguan() {
+        val json = """
+            {"aplikasi":"Rutinku","versi":2,"tanggal":"2026-12-05",
+             "kelompok":[{"id":1,"judul":"Pagi","daftarKegiatan":[{"id":1,"teks":"Mandi","waktuJam":"05:00"}]}],
+             "riwayat":[]}
+        """.trimIndent()
+        val keg = Cadangan.dariJson(json)!!.kelompok[0].daftarKegiatan[0]
+        assertEquals(JenisJadwal.MINGGUAN, keg.jenisJadwal)
+        assertEquals("", keg.tanggal)
+        assertEquals(0, keg.intervalHari)
+    }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -124,7 +125,9 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
                 Saring.TERLEWAT -> status[it.id] == StatusKegiatan.TERLEWAT
             }
         }
-        val lainHari = kelompok.daftarKegiatan.filter { k -> hariIni.none { it.id == k.id } }
+        val bukanHariIni = kelompok.daftarKegiatan.filter { k -> hariIni.none { it.id == k.id } }
+        // Kegiatan satu tanggal yang tanggalnya sudah lewat: disimpan, tampil pudar paling bawah
+        val (sudahLewat, lainHari) = bukanHariIni.partition { it.sudahLewat(sekarang) }
 
         LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp)) {
             item {
@@ -210,6 +213,24 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
                             listOf(DataTugas.teksRentangJam(keg), DataTugas.teksJadwal(keg)).filter { it.isNotEmpty() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+            if (sudahLewat.isNotEmpty() && saring == Saring.SEMUA) {
+                item { JudulBagianKaca("Sudah lewat") }
+                items(sudahLewat, key = { "lewat-${it.id}" }) { keg ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { ubah(id) }.padding(horizontal = 20.dp, vertical = 8.dp).alpha(0.5f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(keg.nama, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                listOf(DataTugas.teksRentangJam(keg), DataTugas.teksJadwal(keg)).filter { it.isNotEmpty() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Label("Sudah lewat", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

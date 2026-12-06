@@ -1,6 +1,11 @@
 package com.todolist
 
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
+
+/** Cara kegiatan berulang: hari dalam seminggu (lama), satu tanggal saja, atau setiap N hari. */
+enum class JenisJadwal { MINGGUAN, TANGGAL, INTERVAL }
 
 data class ItemKegiatan(
     val id: Int,
@@ -17,9 +22,36 @@ data class ItemKegiatan(
     var durasiMenit: Int = 0,
     // Hari (Calendar.DAY_OF_WEEK) kegiatan ini berlaku; kosong = setiap hari kelompok aktif
     var hariKhusus: List<Int> = emptyList(),
-    var catatan: String = ""
+    var catatan: String = "",
+    var jenisJadwal: JenisJadwal = JenisJadwal.MINGGUAN,
+    // TANGGAL: tanggal kegiatan; INTERVAL: tanggal mulai. Format "yyyy-MM-dd".
+    var tanggal: String = "",
+    // INTERVAL: kegiatan muncul setiap N hari sejak [tanggal]
+    var intervalHari: Int = 0
 ) {
-    fun berlakuPada(hari: Int): Boolean = hariKhusus.isEmpty() || hari in hariKhusus
+    /** Tanggal [tanggal] sebagai LocalDate, atau null bila kosong/rusak. */
+    fun tanggalJadwal(): LocalDate? = runCatching { LocalDate.parse(tanggal) }.getOrNull()
+
+    /** Apakah kegiatan ini muncul pada hari [hari] (aturan tunggal untuk semua jenis jadwal). */
+    fun berlakuPada(hari: Calendar): Boolean = when (jenisJadwal) {
+        JenisJadwal.MINGGUAN -> hariKhusus.isEmpty() || hari.get(Calendar.DAY_OF_WEEK) in hariKhusus
+        JenisJadwal.TANGGAL -> tanggalJadwal() == hari.keLocalDate()
+        JenisJadwal.INTERVAL -> {
+            val mulai = tanggalJadwal()
+            if (mulai == null || intervalHari <= 0) false
+            else {
+                val selisih = ChronoUnit.DAYS.between(mulai, hari.keLocalDate())
+                selisih >= 0 && selisih % intervalHari == 0L
+            }
+        }
+    }
+
+    /** Kegiatan satu tanggal yang tanggalnya sudah lewat dari [hariIni] (disimpan tapi disembunyikan). */
+    fun sudahLewat(hariIni: Calendar): Boolean {
+        if (jenisJadwal != JenisJadwal.TANGGAL) return false
+        val t = tanggalJadwal() ?: return false
+        return t.isBefore(hariIni.keLocalDate())
+    }
 
     /** Nama tanpa awalan "[jam] " dari data versi lama. */
     val nama: String get() = DataTugas.namaBersih(teks)
@@ -41,9 +73,12 @@ data class KelompokTugas(
 
 /** Kegiatan yang berlaku pada hari [kalender] (default: hari ini). */
 fun KelompokTugas.kegiatanHariIni(kalender: Calendar = Calendar.getInstance()): List<ItemKegiatan> {
-    val hari = kalender.get(Calendar.DAY_OF_WEEK)
-    return daftarKegiatan.filter { it.berlakuPada(hari) }
+    return daftarKegiatan.filter { it.berlakuPada(kalender) }
 }
+
+/** Tanggal kalender (tanpa jam) dari [Calendar]; aman terhadap DST. */
+fun Calendar.keLocalDate(): LocalDate =
+    LocalDate.of(get(Calendar.YEAR), get(Calendar.MONTH) + 1, get(Calendar.DAY_OF_MONTH))
 
 /** Ringkasan kegiatan hari ini untuk notifikasi pagi/malam. */
 data class RingkasanHariIni(

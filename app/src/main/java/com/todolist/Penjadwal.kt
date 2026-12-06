@@ -71,7 +71,7 @@ object Penjadwal {
         val mulai = DataTugas.hitungWaktuMulai(kegiatan, sekarang) ?: return
         if (mulai.before(sekarang)) mulai.add(Calendar.DATE, 1)
         // Kegiatan khusus hari tertentu: tidak perlu alarm di hari lain (dipasang ulang setiap reset harian)
-        if (!kegiatan.berlakuPada(mulai.get(Calendar.DAY_OF_WEEK))) return
+        if (!kegiatan.berlakuPada(mulai)) return
 
         val nama = DataTugas.formatTeksKegiatan(kegiatan)
         val kode = kodeAlarm(idKelompok, kegiatan.id)

@@ -183,9 +183,9 @@ object AksiRutinitas {
             val keg = hasil.keKegiatan((k.daftarKegiatan.maxOfOrNull { it.id } ?: 0) + 1)
             if (k.isNotifAktif) {
                 val batas = DataTugas.hitungBatasWaktu(keg, sekarang)
-                if (batas != null && sekarang.after(batas) && keg.berlakuPada(sekarang.get(Calendar.DAY_OF_WEEK))) {
+                if (batas != null && sekarang.after(batas) && keg.berlakuPada(sekarang)) {
                     keg.berlakuMulai = sekarang.timeInMillis
-                    ditunda = true
+                    ditunda = keg.jenisJadwal == JenisJadwal.MINGGUAN
                 }
             }
             k.daftarKegiatan.add(keg)

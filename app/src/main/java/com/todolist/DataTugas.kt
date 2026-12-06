@@ -114,12 +114,16 @@ object DataTugas {
             val jam: String? = keg.waktuJam
             val hari: List<Int?>? = keg.hariKhusus
             val catatan: String? = keg.catatan
+            // Gson melewati nilai default Kotlin: data lama tanpa field jadwal -> null
+            val jenis: JenisJadwal? = keg.jenisJadwal
+            val tanggal: String? = keg.tanggal
             // Migrasi data lama: durasi dalam jam -> menit
             val durasi = if (keg.durasiMenit <= 0 && keg.durasiJam > 0) keg.durasiJam * 60 else keg.durasiMenit
             keg.copy(
                 teks = teks.orEmpty(), waktuJam = jam.orEmpty(),
                 durasiJam = 0, durasiMenit = durasi,
-                hariKhusus = hari.orEmpty().filterNotNull(), catatan = catatan.orEmpty()
+                hariKhusus = hari.orEmpty().filterNotNull(), catatan = catatan.orEmpty(),
+                jenisJadwal = jenis ?: JenisJadwal.MINGGUAN, tanggal = tanggal.orEmpty()
             )
         }
         return kelompok.copy(
@@ -162,6 +166,8 @@ object DataTugas {
 
     /** Kegiatan ditunda ke besok (dibuat/diaktifkan setelah jamnya lewat) dan belum berlaku saat [sekarang]. */
     fun isDitunda(kegiatan: ItemKegiatan, sekarang: Calendar): Boolean {
+        // Kegiatan bertanggal/berinterval tidak "pindah ke besok": tetap tampil hari ini
+        if (kegiatan.jenisJadwal != JenisJadwal.MINGGUAN) return false
         val batas = hitungBatasWaktu(kegiatan, sekarang) ?: return false
         return kegiatan.berlakuMulai > 0L && batas.timeInMillis <= kegiatan.berlakuMulai
     }
@@ -182,7 +188,8 @@ object DataTugas {
             if (batas.timeInMillis <= kegiatan.berlakuMulai) continue // sudah ditunda sebelumnya
             if (sekarang.after(batas)) {
                 kegiatan.berlakuMulai = sekarang.timeInMillis
-                ditunda.add(kegiatan)
+                // Bertanggal/berinterval: tidak dihitung terlewat, tapi juga tidak ditunda ke besok
+                if (kegiatan.jenisJadwal == JenisJadwal.MINGGUAN) ditunda.add(kegiatan)
             }
         }
         return ditunda

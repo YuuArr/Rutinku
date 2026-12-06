@@ -1,5 +1,6 @@
 package com.todolist.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +31,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -176,6 +182,35 @@ fun BarisKegiatan(
             CentangBulat(selesai, bisaDicentang, onCentang)
         }
     }
+}
+
+/** Chip pil berwarna: pucat saat tidak dipilih, penuh saat dipilih. */
+@Composable
+fun ChipWarna(teks: String, warna: Color, terpilih: Boolean, onClick: () -> Unit) {
+    val latar by animateColorAsState(if (terpilih) warna else warna.copy(alpha = 0.18f), label = "chip")
+    Text(
+        teks,
+        color = if (terpilih) Color.White else warna,
+        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(latar)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    )
+}
+
+/** Warna TopAppBar transparan agar latar bercahaya terlihat. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun warnaBilahKaca(): TopAppBarColors =
+    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+
+/** Judul bagian berwarna cyan tebal. */
+@Composable
+fun JudulBagianKaca(teks: String, modifier: Modifier = Modifier) {
+    Text(
+        teks, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary,
+        fontWeight = FontWeight.Bold, modifier = modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp)
+    )
 }
 
 /** Dialog pemberitahuan kegiatan yang jamnya sudah lewat sehingga baru dimulai besok. */

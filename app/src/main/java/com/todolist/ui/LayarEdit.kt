@@ -65,6 +65,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +80,7 @@ import com.todolist.DataTugas
 import com.todolist.ItemKegiatan
 import com.todolist.KelompokTugas
 import com.todolist.data.RepoRutinitas
+import com.todolist.ui.kaca.KartuKaca
 import com.todolist.ui.tema.warnaAksen
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -205,12 +208,14 @@ fun LayarEdit(kembali: () -> Unit, vm: EditViewModel = viewModel()) {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(if (vm.baru) "Rutinitas baru" else "Ubah rutinitas") },
+                colors = warnaBilahKaca(),
+                title = { Text(if (vm.baru) "Rutinitas baru" else "Ubah rutinitas", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = kembali) { Icon(Icons.Outlined.Close, "Tutup") } },
                 actions = {
-                    TextButton(onClick = { vm.simpan() }, enabled = vm.dimuat && vm.hasil == null) { Text("Simpan") }
+                    TextButton(onClick = { vm.simpan() }, enabled = vm.dimuat && vm.hasil == null) { Text("Simpan", fontWeight = FontWeight.Bold) }
                 }
             )
         }
@@ -224,6 +229,7 @@ fun LayarEdit(kembali: () -> Unit, vm: EditViewModel = viewModel()) {
             modifier = Modifier.fillMaxSize().imePadding()
         ) {
             item {
+                KartuKaca(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 OutlinedTextField(
                     value = vm.judul, onValueChange = { vm.judul = it; vm.galat = null },
                     label = { Text("Judul rutinitas") }, placeholder = { Text("mis. Rutinitas pagi") },
@@ -237,18 +243,26 @@ fun LayarEdit(kembali: () -> Unit, vm: EditViewModel = viewModel()) {
                             Modifier.size(28.dp).clickable { vm.indeksWarna = i },
                             contentAlignment = Alignment.Center
                         ) {
+                            val pilih = vm.indeksWarna == i
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = warnaAksen(i),
-                                border = if (vm.indeksWarna == i) androidx.compose.foundation.BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null,
-                                modifier = Modifier.size(if (vm.indeksWarna == i) 28.dp else 22.dp)
+                                border = if (pilih) androidx.compose.foundation.BorderStroke(3.dp, Color.White) else null,
+                                modifier = Modifier.size(if (pilih) 28.dp else 22.dp).then(
+                                    if (pilih) Modifier.shadow(10.dp, RoundedCornerShape(50), ambientColor = warnaAksen(i), spotColor = warnaAksen(i))
+                                    else Modifier
+                                )
                             ) {}
                         }
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                }
             }
             item { JudulBagian("Jadwal") }
             item {
+                KartuKaca(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Spacer(Modifier.height(12.dp))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     ModeJadwal.entries.forEachIndexed { i, m ->
                         SegmentedButton(
@@ -290,6 +304,8 @@ fun LayarEdit(kembali: () -> Unit, vm: EditViewModel = viewModel()) {
                     }
                     Switch(checked = vm.tampilNotif, onCheckedChange = { vm.tampilNotif = it })
                 }
+                Spacer(Modifier.height(12.dp))
+                }
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(end = 8.dp)) {
@@ -298,8 +314,12 @@ fun LayarEdit(kembali: () -> Unit, vm: EditViewModel = viewModel()) {
                 }
             }
             itemsIndexed(vm.kegiatan, key = { _, k -> k.id }) { i, keg ->
+                KartuKaca(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp), onClick = { lembar = keg },
+                    bentuk = RoundedCornerShape(16.dp)
+                ) {
                 Row(
-                    Modifier.fillMaxWidth().clickable { lembar = keg }.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -323,6 +343,7 @@ fun LayarEdit(kembali: () -> Unit, vm: EditViewModel = viewModel()) {
                     IconButton(onClick = { vm.pindahKegiatan(i, 1) }, enabled = i < vm.kegiatan.lastIndex) {
                         Icon(Icons.Outlined.KeyboardArrowDown, "Turunkan")
                     }
+                }
                 }
             }
             item {
@@ -360,8 +381,8 @@ fun LayarEdit(kembali: () -> Unit, vm: EditViewModel = viewModel()) {
 @Composable
 private fun JudulBagian(teks: String, modifier: Modifier = Modifier) {
     Text(
-        teks, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
+        teks, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary,
+        fontWeight = FontWeight.Bold, modifier = modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp)
     )
 }
 

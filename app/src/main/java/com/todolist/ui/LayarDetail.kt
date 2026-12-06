@@ -1,6 +1,14 @@
 package com.todolist.ui
 
 import com.todolist.ui.kaca.CincinProgres
+import com.todolist.ui.kaca.KartuKaca
+import com.todolist.ui.kaca.munculBertahap
+import com.todolist.ui.tema.LocalGayaKaca
+import com.todolist.ui.tema.Neon
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -71,9 +79,11 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
     LaunchedEffect(daftar, kelompok) { if (daftar != null && kelompok == null) kembali() }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(kelompok?.judul.orEmpty(), maxLines = 1) },
+                colors = warnaBilahKaca(),
+                title = { Text(kelompok?.judul.orEmpty(), maxLines = 1, fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = kembali) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Kembali") } },
                 actions = {
                     IconButton(onClick = { ubah(id) }) { Icon(Icons.Outlined.Edit, "Ubah") }
@@ -118,36 +128,41 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
 
         LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp)) {
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TitikWarna(warnaAksen(kelompok.indeksWarna))
-                            Spacer(Modifier.width(8.dp))
-                            Text(DataTugas.teksJadwalKelompok(kelompok), style = MaterialTheme.typography.labelLarge)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "$selesai selesai · ${hariIni.size - selesai - terlewat} tersisa · $terlewat terlewat",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        kelompok.waktuKadaluarsa?.let {
+                val aksen = warnaAksen(kelompok.indeksWarna)
+                KartuKaca(sorot = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TitikWarna(aksen)
+                                Spacer(Modifier.width(8.dp))
+                                Text(DataTugas.teksJadwalKelompok(kelompok), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(4.dp))
                             Text(
-                                "Aktif sampai ${SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("id-ID")).format(Date(it - 1))}",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                "$selesai selesai · ${hariIni.size - selesai - terlewat} tersisa · $terlewat terlewat",
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            kelompok.waktuKadaluarsa?.let {
+                                Text(
+                                    "Aktif sampai ${SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("id-ID")).format(Date(it - 1))}",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
+                        CincinProgres(
+                            selesai, hariIni.size, 64.dp, warnaJalur = aksen.copy(alpha = 0.2f),
+                            kuas = Neon.gradasiAksen(), warnaTeks = MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                    CincinProgres(selesai, hariIni.size, 64.dp, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceContainerHighest)
-                }
-            }
-            item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Aktif", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Switch(checked = kelompok.isNotifAktif, onCheckedChange = { vm.aturAktif(id, it) })
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tampil di panel notifikasi", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Switch(checked = kelompok.tampilDiNotifikasi, onCheckedChange = { vm.aturTampilNotif(id, it) })
+                    HorizontalDivider(color = LocalGayaKaca.current.tepiKartu)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Aktif", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Switch(checked = kelompok.isNotifAktif, onCheckedChange = { vm.aturAktif(id, it) })
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tampil di panel notifikasi", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Switch(checked = kelompok.tampilDiNotifikasi, onCheckedChange = { vm.aturTampilNotif(id, it) })
+                    }
                 }
             }
             item {
@@ -156,7 +171,7 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Saring.entries.forEach { s ->
-                        FilterChip(selected = saring == s, onClick = { saring = s }, label = { Text(s.label) })
+                        ChipWarna(s.label, MaterialTheme.colorScheme.secondary, saring == s) { saring = s }
                     }
                 }
             }
@@ -172,8 +187,9 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
             if (tampil.isEmpty()) {
                 item { KeadaanKosong("Tidak ada kegiatan", "Tidak ada kegiatan untuk saringan ini.") }
             }
-            items(tampil, key = { it.id }) { keg ->
+            itemsIndexed(tampil, key = { _, k -> k.id }) { i, keg ->
                 BarisKegiatan(
+                    modifier = Modifier.munculBertahap(i),
                     kegiatan = keg,
                     status = status[keg.id] ?: StatusKegiatan.MENUNGGU,
                     onCentang = { if (kelompok.isNotifAktif) vm.tandai(id, keg.id, it) },
@@ -185,13 +201,10 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
             }
             if (lainHari.isNotEmpty() && saring == Saring.SEMUA) {
                 item {
-                    Text(
-                        "Hari lain", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp)
-                    )
+                    JudulBagianKaca("Hari lain")
                 }
                 items(lainHari, key = { "lain-${it.id}" }) { keg ->
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).alpha(0.75f)) {
                         Text(keg.nama, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             listOf(DataTugas.teksRentangJam(keg), DataTugas.teksHariKhusus(keg.hariKhusus)).filter { it.isNotEmpty() }.joinToString(" · "),

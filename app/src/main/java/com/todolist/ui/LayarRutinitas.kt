@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -50,6 +51,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.todolist.DataTugas
 import com.todolist.KelompokTugas
 import com.todolist.kegiatanHariIni
+import com.todolist.ui.kaca.CincinProgres
+import com.todolist.ui.kaca.KartuKaca
+import com.todolist.ui.kaca.munculBertahap
 import com.todolist.ui.tema.warnaAksen
 import java.util.Calendar
 
@@ -88,7 +92,8 @@ fun LayarRutinitas(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, padding: Pad
                 onTampilNotif = { vm.aturTampilNotif(k.id, !k.tampilDiNotifikasi) },
                 onDuplikat = { vm.duplikat(k.id) },
                 onHapus = { akanDihapus = k },
-                onPindah = { vm.pindah(k.id, it) }
+                onPindah = { vm.pindah(k.id, it) },
+                modifier = Modifier.munculBertahap(i)
             )
         }
     }
@@ -113,21 +118,24 @@ fun KonfirmasiHapus(judul: String, onYa: () -> Unit, onBatal: () -> Unit) {
 private fun KartuRutinitas(
     kelompok: KelompokTugas, sekarang: Calendar, streak: Int, bisaNaik: Boolean, bisaTurun: Boolean,
     onBuka: () -> Unit, onAktif: (Boolean) -> Unit, onTampilNotif: () -> Unit,
-    onDuplikat: () -> Unit, onHapus: () -> Unit, onPindah: (Int) -> Unit
+    onDuplikat: () -> Unit, onHapus: () -> Unit, onPindah: (Int) -> Unit, modifier: Modifier = Modifier
 ) {
     val hariIni = kelompok.kegiatanHariIni(sekarang)
     val selesai = hariIni.count { it.selesai }
     var menu by remember { mutableStateOf(false) }
-    Card(
-        onClick = onBuka,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    val aksen = warnaAksen(kelompok.indeksWarna)
+    KartuKaca(onClick = onBuka, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TitikWarna(warnaAksen(kelompok.indeksWarna), 12)
-                Spacer(Modifier.width(10.dp))
+                if (kelompok.isNotifAktif && hariIni.isNotEmpty()) {
+                    CincinProgres(
+                        selesai, hariIni.size, 46.dp, warna = aksen, warnaJalur = aksen.copy(alpha = 0.2f),
+                        warnaTeks = MaterialTheme.colorScheme.onSurface
+                    )
+                } else {
+                    Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) { TitikWarna(aksen.copy(alpha = 0.6f), 14) }
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         kelompok.judul, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
@@ -166,20 +174,6 @@ private fun KartuRutinitas(
                             onClick = { menu = false; onHapus() }
                         )
                     }
-                }
-            }
-            if (kelompok.isNotifAktif && hariIni.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp)) {
-                    LinearProgressIndicator(
-                        progress = { selesai.toFloat() / hariIni.size },
-                        modifier = Modifier.weight(1f).height(6.dp),
-                        color = warnaAksen(kelompok.indeksWarna),
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        drawStopIndicator = {}
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text("$selesai/${hariIni.size}", style = MaterialTheme.typography.labelMedium)
                 }
             }
             val penanda = buildList {

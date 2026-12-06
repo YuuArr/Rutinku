@@ -1,7 +1,6 @@
 package com.todolist.ui
 
 import android.content.ActivityNotFoundException
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,7 +8,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -215,19 +212,6 @@ private fun ChipRutinitas(kelompok: List<KelompokTugas>, terpilih: Int?, onPilih
             ChipWarna(k.judul, warnaAksen(k.indeksWarna), terpilih == k.id) { onPilih(k.id) }
         }
     }
-}
-
-@Composable
-private fun ChipWarna(teks: String, warna: Color, terpilih: Boolean, onClick: () -> Unit) {
-    val latar by animateColorAsState(if (terpilih) warna else warna.copy(alpha = 0.18f), label = "chip")
-    Text(
-        teks,
-        color = if (terpilih) Color.White else warna,
-        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(latar)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp)
-    )
 }
 
 @Composable

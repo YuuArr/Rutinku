@@ -1,5 +1,6 @@
 package com.todolist.ui
 
+import com.todolist.ui.kaca.CincinProgres
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -136,7 +137,7 @@ fun LayarDetail(vm: RutinkuViewModel, id: Int, kembali: () -> Unit, ubah: (Int) 
                             )
                         }
                     }
-                    CincinProgres(selesai, hariIni.size, 64)
+                    CincinProgres(selesai, hariIni.size, 64.dp, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceContainerHighest)
                 }
             }
             item {

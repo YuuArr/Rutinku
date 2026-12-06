@@ -1,5 +1,6 @@
 package com.todolist.ui
 
+import com.todolist.ui.kaca.CincinProgres
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -221,23 +222,7 @@ private fun KepalaHariIni(sekarang: Calendar, selesai: Int, total: Int) {
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        CincinProgres(selesai, total)
-    }
-}
-
-@Composable
-fun CincinProgres(selesai: Int, total: Int, ukuran: Int = 72) {
-    Box(contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            progress = { if (total == 0) 0f else selesai.toFloat() / total },
-            modifier = Modifier.size(ukuran.dp),
-            strokeWidth = 7.dp,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-        )
-        Text(
-            if (total == 0) "–" else "${selesai * 100 / total}%",
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
-        )
+        CincinProgres(selesai, total, 72.dp, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceContainerHighest)
     }
 }
 

@@ -1,5 +1,7 @@
 package com.todolist.ui
 
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -69,6 +71,10 @@ object Rute {
  * Akar UI. [bukaKelompok] = ID kelompok dari notifikasi/widget yang ingin langsung dibuka
  * (dikonsumsi sekali lewat [sudahDibuka]).
  */
+/** Lama tampil snackbar biasa dan snackbar dengan tombol Urungkan. */
+private const val LAMA_PESAN_MS = 2_500L
+private const val LAMA_URUNGKAN_MS = 5_000L
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AplikasiRutinku(vm: RutinkuViewModel, bukaKelompok: Int?, bukaFokus: Boolean, sudahDibuka: () -> Unit) {
@@ -78,10 +84,18 @@ fun AplikasiRutinku(vm: RutinkuViewModel, bukaKelompok: Int?, bukaFokus: Boolean
 
     val mintaPersetujuanAi by vm.mintaPersetujuanAi.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) { vm.pesan.collect { snackbar.showSnackbar(it) } }
+    // Pesan singkat: pesan baru langsung menggantikan yang lama (collectLatest membatalkan & menutupnya),
+    // dan tiap pesan tertutup sendiri setelah beberapa detik
     LaunchedEffect(Unit) {
-        vm.urungan.collect { (teks, u) ->
-            val hasil = snackbar.showSnackbar(teks, actionLabel = "Urungkan", duration = SnackbarDuration.Long)
+        vm.pesan.collectLatest {
+            withTimeoutOrNull(LAMA_PESAN_MS) { snackbar.showSnackbar(it, duration = SnackbarDuration.Indefinite) }
+        }
+    }
+    LaunchedEffect(Unit) {
+        vm.urungan.collectLatest { (teks, u) ->
+            val hasil = withTimeoutOrNull(LAMA_URUNGKAN_MS) {
+                snackbar.showSnackbar(teks, actionLabel = "Urungkan", duration = SnackbarDuration.Indefinite)
+            }
             if (hasil == SnackbarResult.ActionPerformed) vm.urungkan(u)
         }
     }

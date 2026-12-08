@@ -342,16 +342,13 @@ object DataTugas {
      * (jam diganti bila ada pengganti hari yang sama), ditambah kegiatan pindahan ke hari ini — walau rutinitasnya
      * tidak aktif. Kegiatan pengganti berupa salinan; status selesai tetap di kegiatan asli.
      */
-    fun kegiatanEfektif(
-        daftar: List<KelompokTugas>, sekarang: Calendar, pengganti: List<Pengganti>,
-        aktif: (KelompokTugas) -> Boolean = { it.isNotifAktif }
-    ): List<KegiatanTerjadwal> {
+    fun kegiatanEfektif(daftar: List<KelompokTugas>, sekarang: Calendar, pengganti: List<Pengganti>): List<KegiatanTerjadwal> {
         val hari = kunciTanggal(sekarang)
         val pergi = pengganti.filter { it.tanggalAsal == hari && it.tanggalBaru != hari }.map { it.idKelompok to it.idKegiatan }.toSet()
         val datang = pengganti.filter { it.tanggalBaru == hari }.associateBy { it.idKelompok to it.idKegiatan }
         val hasil = mutableListOf<KegiatanTerjadwal>()
         for (k in daftar) {
-            val tampil = if (aktif(k)) k.kegiatanHariIni(sekarang) else emptyList()
+            val tampil = if (k.isNotifAktif) k.kegiatanHariIni(sekarang) else emptyList()
             for (keg in k.daftarKegiatan) {
                 val kunci = k.id to keg.id
                 val p = datang[kunci]
@@ -366,32 +363,6 @@ object DataTugas {
             }
         }
         return hasil
-    }
-
-    /**
-     * Apakah rutinitas aktif pada [hari] di masa depan: berjadwal → menurut jadwalnya; selain itu bila
-     * sekarang aktif dan masa aktifnya belum habis saat [hari] dimulai.
-     */
-    fun aktifPada(k: KelompokTugas, hari: Calendar): Boolean {
-        if (k.berjadwal()) return k.terjadwalPada(hari)
-        if (!k.isNotifAktif) return false
-        val awal = (hari.clone() as Calendar).apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        return k.waktuKadaluarsa.let { it == null || it > awal.timeInMillis }
-    }
-
-    /**
-     * Agenda [jumlahHari] hari setelah hari ini (besok dst.), termasuk pindahan & ubah jam, diurutkan menurut jam.
-     * Hari tanpa kegiatan dilewati. Hanya untuk dilihat: status selesai berlaku untuk hari ini saja.
-     */
-    fun agendaMendatang(
-        daftar: List<KelompokTugas>, sekarang: Calendar, pengganti: List<Pengganti>, jumlahHari: Int = 6
-    ): List<Pair<Calendar, List<KegiatanTerjadwal>>> = (1..jumlahHari).mapNotNull { i ->
-        val hari = (sekarang.clone() as Calendar).apply { add(Calendar.DATE, i) }
-        val isi = kegiatanEfektif(daftar, hari, pengganti) { aktifPada(it, hari) }
-            .sortedWith(compareBy<KegiatanTerjadwal> { it.kegiatan.waktuJam.isEmpty() }.thenBy { it.kegiatan.waktuJam })
-        if (isi.isEmpty()) null else hari to isi
     }
 
     private fun singkatHari(tanggal: String): String {

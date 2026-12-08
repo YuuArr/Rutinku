@@ -25,7 +25,7 @@ async function lolosPembatas(env, request, idInstalasi) {
 }
 
 async function panggilGemini(env, prompt, skema) {
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+  const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const respons = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
@@ -35,7 +35,11 @@ async function panggilGemini(env, prompt, skema) {
     }),
   });
   if (respons.status === 429) return { batas: true };
-  if (!respons.ok) return { galat: `Gemini ${respons.status}` };
+  if (!respons.ok) {
+    // Hanya ke log Worker (npx wrangler tail), tidak dikirim ke aplikasi
+    console.log(`Gemini ${respons.status}: ${(await respons.text()).slice(0, 500)}`);
+    return { galat: `Gemini ${respons.status}` };
+  }
   const data = await respons.json();
   const teks = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (typeof teks !== "string") return { galat: "Gemini tanpa jawaban" };

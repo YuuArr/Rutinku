@@ -1,5 +1,6 @@
 package com.todolist.ui
 
+import com.todolist.asisten.namaHari
 import android.content.ActivityNotFoundException
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -119,6 +120,12 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
     // Saringan yang rutinitasnya sudah tidak ada di lini hari ini dianggap "Semua"
     val saringanAktif = saringan?.takeIf { id -> kelompokLini.any { it.id == id } }
     val tampil = remember(gabungan, saringanAktif) { saringLini(gabungan, saringanAktif) }
+    val tanggalHariIni = DataTugas.kunciTanggal(sekarang)
+    val agenda = remember(semua, tanggalHariIni, pengganti, saringanAktif) {
+        DataTugas.agendaMendatang(semua, sekarang, pengganti)
+            .map { (hari, isi) -> hari to isi.filter { saringanAktif == null || it.kelompok.id == saringanAktif } }
+            .filter { it.second.isNotEmpty() }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
@@ -185,6 +192,55 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
                     }
                 }
             }
+        }
+        // Agenda hari-hari berikutnya: pindahan ke hari lain langsung terlihat di harinya
+        if (agenda.isNotEmpty()) {
+            item(key = "judul-agenda") {
+                Text(
+                    "Hari berikutnya", style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 2.dp)
+                )
+            }
+            val kunciBesok = DataTugas.kunciTanggal((sekarang.clone() as Calendar).apply { add(Calendar.DATE, 1) })
+            agenda.forEach { (hari, isi) ->
+                val kunciHari = DataTugas.kunciTanggal(hari)
+                item(key = "agenda-$kunciHari") {
+                    Text(
+                        (if (kunciHari == kunciBesok) "Besok · " else "") +
+                            namaHari(kunciHari) + ", " + DataTugas.teksTanggalPendek(hari),
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 2.dp)
+                    )
+                }
+                isi.forEach { t ->
+                    item(key = "agenda-$kunciHari-${t.kelompok.id}-${t.kegiatan.id}") { BarisAgenda(t) }
+                }
+            }
+        }
+    }
+}
+
+/** Satu kegiatan di agenda hari berikutnya (hanya dilihat, tanpa centang). */
+@Composable
+private fun BarisAgenda(t: DataTugas.KegiatanTerjadwal) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp)
+    ) {
+        Text(
+            t.kegiatan.waktuJam.ifEmpty { "—" }, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(52.dp)
+        )
+        TitikWarna(warnaAksen(t.kelompok.indeksWarna), 8)
+        Column(Modifier.padding(start = 10.dp)) {
+            Text(t.kegiatan.nama, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                t.kelompok.judul + (t.pindahanDari?.let { " · Pindahan dari $it" } ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (t.pindahanDari != null) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

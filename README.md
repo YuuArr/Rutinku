@@ -1,11 +1,13 @@
 # Rutinku
 
-**Pengingat rutinitas harian untuk Android dengan asisten bahasa Indonesia.**
-Ketik perintah seperti biasa — *"pindah tidur ke jumat"*, *"tunda olahraga 30 menit"* — lalu lihat pratinjaunya
-dan urungkan kalau keliru. Rutinku juga memberi saran dari prakiraan cuaca dan kebiasaanmu sendiri.
-Semua fungsi inti berjalan offline di HP; AI daring hanya pelengkap opsional.
+**Pengingat rutinitas harian untuk Android yang bisa diajak bicara.**
+Cukup ketik apa maumu — *"pindah tidur ke jumat"*, *"tunda olahraga 30 menit"* — dan asisten AI Rutinku
+mengubahnya jadi aksi nyata, lengkap dengan pratinjau dan tombol **Urungkan**. Ia juga membaca prakiraan cuaca
+dan kebiasaanmu untuk menyarankan jadwal yang lebih masuk akal, sebelum kamu sendiri sadar perlu mengubahnya.
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white)
+![Gemini](https://img.shields.io/badge/AI-Gemini-8E75B2?logo=googlegemini&logoColor=white)
+![On-device ML](https://img.shields.io/badge/ML-di%20perangkat-orange)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-10%2B%20(API%2029)-3DDC84?logo=android&logoColor=white)
 ![Tes](https://img.shields.io/badge/tes-164%20lulus-success)
@@ -27,6 +29,41 @@ Semua fungsi inti berjalan offline di HP; AI daring hanya pelengkap opsional.
 Aplikasi to-do biasa memperlakukan tiap tugas sebagai daftar statis. Padahal rutinitas harian sering berubah
 *sekali saja*: hujan di jam lari, acara mendadak, jadwal tidur yang bergeser satu hari. Rutinku membuat perubahan
 seperti itu cukup satu kalimat — tanpa merusak jadwal aslinya — dan tetap mengingatkan tepat waktu walau HP sempat mati.
+
+## Asisten AI
+
+Rutinku memakai **tiga lapis kecerdasan** yang saling melengkapi — cepat dan offline lebih dulu, AI daring hanya
+saat dibutuhkan:
+
+| Lapis | Di mana | Yang dilakukan |
+|---|---|---|
+| **1. Pengurai bahasa Indonesia** | di HP, offline | Memahami jam ("jam 4 sore", "19.30"), durasi, hari, "besok/lusa" dan nama rutinitas. Perintah umum dieksekusi seketika tanpa internet. |
+| **2. Model prediksi pribadi** | di HP, offline | Regresi logistik yang **dilatih langsung di perangkat** dari riwayatmu sendiri untuk menebak kegiatan mana yang berisiko terlewat. Data tidak pernah keluar dari HP. |
+| **3. Gemini** | server, opsional | Memahami kalimat bebas yang tidak tertangkap aturan, lalu memoles saran agar terdengar alami dan sesuai konteks hari itu. |
+
+### Yang bisa dilakukan
+
+- **Perintah kalimat bebas** — pindah ke hari atau rutinitas lain, tunda, ubah jam, tandai selesai, hapus.
+  Kalimat santai yang tidak dikenali aturan diteruskan ke Gemini dan diubah menjadi aksi yang sama.
+- **Saran proaktif dari cuaca** — melihat prakiraan per jam (Open-Meteo); kalau hujan turun tepat di jam lari,
+  Rutinku menawarkan *"Geser ke 19:00?"* — satu ketukan untuk menerima.
+- **Saran dari kebiasaan** — kegiatan yang sering terlewat ditawari jam yang lebih realistis.
+- **Saran di notifikasi pagi** — ringkasan pukul 07:00 ikut membawa saran hari itu.
+
+### Dirancang untuk bisa dipercaya
+
+- **Selalu ada pratinjau + Urungkan.** AI tidak pernah mengubah data diam-diam; setiap aksi ditampilkan dulu
+  dan bisa dibatalkan dalam satu ketukan.
+- **Keluaran terkunci skema.** Gemini dipaksa menjawab dengan `responseSchema` berisi empat jenis aksi saja,
+  lalu divalidasi dua kali (server dan aplikasi): hanya boleh menunjuk kegiatan yang benar-benar ada, jam dan
+  tanggal harus valid. Jawaban di luar itu dibuang.
+- **Tahan prompt injection.** Kalimat pengguna diperlakukan sebagai data, bukan instruksi.
+- **Kunci API tidak pernah ada di aplikasi.** Gemini dipanggil lewat Cloudflare Worker dengan pembatas laju
+  per perangkat dan per IP; APK yang dibongkar tidak membocorkan apa pun.
+- **Gagal dengan anggun.** Server mati, kuota habis, atau tanpa internet → aplikasi kembali ke lapis 1 dan 2
+  tanpa error di depan pengguna.
+- **Atas izin pengguna.** AI daring mati secara bawaan dan hanya menyala setelah dialog yang menjelaskan data
+  apa saja yang dikirim.
 
 ## Fitur
 
@@ -52,9 +89,8 @@ seperti itu cukup satu kalimat — tanpa merusak jadwal aslinya — dan tetap me
   rutinitas asli tidak diubah, dan pengganti dibersihkan otomatis saat reset harian.
 - **Pengurai bahasa Indonesia berbasis aturan.** Mengenali jam ("jam 4 sore", "19.30"), durasi, hari, "besok/lusa"
   dan nama rutinitas, serta membedakan perintah dari kegiatan baru ("Buang sampah jam 7" tetap jadi kegiatan, bukan perintah hapus).
-- **AI yang aman dipakai.** Kunci Gemini hanya ada di server (Cloudflare Worker). Keluaran AI dibatasi skema lalu
-  divalidasi dua kali, di server dan di aplikasi: hanya boleh menunjuk kegiatan yang ada, jam/tanggal harus valid.
-  Ada pembatas laju per perangkat dan per IP. Jika server gagal, aplikasi kembali ke aturan lokal.
+- **AI hibrida.** Aturan lokal menangani kasus umum secara instan; Gemini hanya dipanggil untuk sisanya, sehingga
+  hemat kuota, cepat, dan tetap berfungsi offline (detail di bagian [Asisten AI](#asisten-ai)).
 - **Database yang berevolusi dengan aman.** Room dengan migrasi otomatis v1 → v7; skema setiap versi di-commit
   dan migrasinya diuji di perangkat.
 

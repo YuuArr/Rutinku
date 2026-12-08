@@ -14,7 +14,7 @@ class RingkasanReceiver : BroadcastReceiver() {
             if (pagi) AksiRutinitas.jalankanResetHarianBilaPerlu(context, dariAlarmTengahMalam = false)
             val daftar = AksiRutinitas.segarkanStatus(context)
             val aktif = if (pagi) Setelan.ringkasanPagi(context) else Setelan.ringkasanMalam(context)
-            if (aktif) Notifikasi.tampilkanRingkasan(context, daftar, pagi)
+            if (aktif) Notifikasi.tampilkanRingkasan(context, daftar, pagi, DatabaseRutinku.ambil(context).penggantiDao().semua())
             Penjadwal.jadwalkanRingkasanHarian(context)
         }
     }

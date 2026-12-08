@@ -18,6 +18,8 @@ import com.todolist.PrediksiRisiko
 import com.todolist.RepoRiwayat
 import com.todolist.Risiko
 import com.todolist.Setelan
+import com.todolist.asisten.AksiAsisten
+import com.todolist.asisten.Pengganti
 import com.todolist.data.RepoRutinitas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,6 +54,10 @@ class RutinkuViewModel(app: Application) : AndroidViewModel(app) {
     val daftar: StateFlow<List<KelompokTugas>?> =
         repo.alirSemua().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Pindahan sekali & ubah jam satu hari (lihat [Pengganti]). */
+    val pengganti: StateFlow<List<Pengganti>> = DatabaseRutinku.ambil(app).penggantiDao().alirSemua()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** Waktu sekarang, diperbarui tiap 30 detik agar status "berlangsung/terlewat" ikut berubah. */
     val sekarang: StateFlow<Calendar> = flow {
         while (true) {
@@ -71,14 +77,15 @@ class RutinkuViewModel(app: Application) : AndroidViewModel(app) {
      */
     val risiko: StateFlow<Map<Pair<Int, Int>, Risiko>> = combine(
         daftar.filterNotNull(),
-        sekarang.map { DataTugas.kunciTanggal(it) }.distinctUntilChanged()
-    ) { kelompok, _ -> kelompok }
-        .mapLatest { kelompok ->
+        sekarang.map { DataTugas.kunciTanggal(it) }.distinctUntilChanged(),
+        pengganti
+    ) { kelompok, _, p -> kelompok to p }
+        .mapLatest { (kelompok, p) ->
             val dari = DataTugas.kunciTanggal(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -90) })
             val riwayat = DatabaseRutinku.ambil(konteks).riwayatDao().sejak(dari)
             withContext(Dispatchers.Default) {
                 val hariIni = Calendar.getInstance()
-                PrediksiRisiko.prediksi(riwayat, DataTugas.liniWaktuHariIni(kelompok, hariIni), hariIni).first
+                PrediksiRisiko.prediksi(riwayat, DataTugas.liniWaktuHariIni(kelompok, hariIni, p), hariIni).first
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
@@ -118,6 +125,11 @@ class RutinkuViewModel(app: Application) : AndroidViewModel(app) {
         segarAcara.value++
         AksiRutinitas.pemeliharaan(konteks)
     }
+
+    /** Menjalankan perintah asisten; null bila targetnya sudah tidak ada. */
+    suspend fun jalankanAksi(aksi: AksiAsisten): AksiRutinitas.Urungan? = AksiRutinitas.jalankan(konteks, aksi)
+
+    fun urungkan(u: AksiRutinitas.Urungan) = viewModelScope.launch { AksiRutinitas.urungkan(konteks, u) }
 
     fun tandai(idKelompok: Int, idKegiatan: Int, selesai: Boolean) = viewModelScope.launch {
         AksiRutinitas.tandaiKegiatan(konteks, idKelompok, idKegiatan, selesai)

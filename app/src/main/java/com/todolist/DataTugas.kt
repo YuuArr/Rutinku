@@ -370,6 +370,22 @@ object DataTugas {
         return HARI_SEPEKAN.first { it.first == hari }.second
     }
 
+    /** ID kegiatan [kelompok] yang alarm jadwal aslinya dilewati hari ini karena punya pengganti dari hari ini. */
+    fun lewatiAlarm(kelompok: KelompokTugas, pengganti: List<Pengganti>, sekarang: Calendar): Set<Int> {
+        val hari = kunciTanggal(sekarang)
+        return pengganti.filter { it.idKelompok == kelompok.id && it.tanggalAsal == hari }.map { it.idKegiatan }.toSet()
+    }
+
+    /** Kegiatan pengganti hari ini yang perlu alarm (salinan dengan jam baru), walau rutinitasnya tidak aktif. */
+    fun alarmPengganti(daftar: List<KelompokTugas>, pengganti: List<Pengganti>, sekarang: Calendar): List<Pair<Int, ItemKegiatan>> {
+        val hari = kunciTanggal(sekarang)
+        return pengganti.filter { it.tanggalBaru == hari }.mapNotNull { p ->
+            val keg = daftar.find { it.id == p.idKelompok }?.daftarKegiatan?.find { it.id == p.idKegiatan } ?: return@mapNotNull null
+            if (keg.selesai || keg.tidakSelesai) null
+            else p.idKelompok to if (p.jamBaru.isEmpty()) keg else keg.copy(waktuJam = p.jamBaru)
+        }
+    }
+
     /** Buang pengganti yang tanggal barunya lewat > 14 hari atau kegiatannya sudah tidak ada. */
     fun bersihkanPengganti(daftar: List<KelompokTugas>, pengganti: List<Pengganti>, hariIni: Calendar): List<Pengganti> {
         val batas = kunciTanggal((hariIni.clone() as Calendar).apply { add(Calendar.DATE, -14) })

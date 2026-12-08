@@ -31,11 +31,18 @@ class PengingatReceiver : BroadcastReceiver() {
             // atau kegiatan yang sudah selesai
             else -> jalankanAsync {
                 val kelompok = RepoRutinitas.ambil(context).satu(idKelompok)
-                if (kelompok == null || !kelompok.isNotifAktif) return@jalankanAsync
+                val hariIni = DataTugas.kunciTanggal(java.util.Calendar.getInstance())
+                val milikIni = DatabaseRutinku.ambil(context).penggantiDao().semua()
+                    .filter { it.idKelompok == idKelompok && it.idKegiatan == idKegiatan }
+                // Kegiatan pindahan hari ini tetap diingatkan walau rutinitasnya tidak aktif;
+                // yang hari ini dipindah ke hari lain tidak diingatkan
+                val pindahan = milikIni.any { it.tanggalBaru == hariIni }
+                val pindahPergi = milikIni.any { it.tanggalAsal == hariIni && it.tanggalBaru != hariIni }
+                if (kelompok == null || pindahPergi || (!kelompok.isNotifAktif && !pindahan)) return@jalankanAsync
                 val kegiatan = kelompok.daftarKegiatan.find { it.id == idKegiatan }
                 if (idKegiatan != -1 && (kegiatan == null || kegiatan.selesai || kegiatan.tidakSelesai)) return@jalankanAsync
                 Notifikasi.tampilkanPengingat(context, kelompok, kegiatan, nama.ifEmpty { "Waktunya bertugas!" }, jenis)
-                if (jenis == Penjadwal.ALARM_MULAI) Notifikasi.tampilkanKelompok(context, kelompok)
+                if (jenis == Penjadwal.ALARM_MULAI && kelompok.isNotifAktif) Notifikasi.tampilkanKelompok(context, kelompok)
             }
         }
     }

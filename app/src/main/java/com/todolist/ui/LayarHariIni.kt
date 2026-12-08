@@ -103,13 +103,14 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
     val fokus by Fokus.keadaan(context).collectAsStateWithLifecycle()
     val acara by vm.acara.collectAsStateWithLifecycle()
     val risiko by vm.risiko.collectAsStateWithLifecycle()
+    val pengganti by vm.pengganti.collectAsStateWithLifecycle()
     var saringan by rememberSaveable { mutableStateOf<Int?>(null) }
     val semua = daftar
     if (semua == null) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    val lini = remember(semua, sekarang) { DataTugas.liniWaktuHariIni(semua, sekarang) }
+    val lini = remember(semua, sekarang, pengganti) { DataTugas.liniWaktuHariIni(semua, sekarang, pengganti) }
     val berikutnya = remember(lini, sekarang) { DataTugas.kegiatanBerikutnya(lini, sekarang) }
     val selesai = lini.count { it.kegiatan.selesai }
     val gabungan = remember(lini, acara, sekarang) { gabungLini(lini, acara, sekarang) }

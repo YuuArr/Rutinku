@@ -66,12 +66,17 @@ object Penjadwal {
     }
 
     /** Alarm mulai, kadaluarsa, pengingat sebelum mulai, dan peringatan menjelang batas untuk satu kegiatan. */
-    fun aturAlarmKegiatan(context: Context, idKelompok: Int, kegiatan: ItemKegiatan) {
+    fun aturAlarmKegiatan(context: Context, idKelompok: Int, kegiatan: ItemKegiatan, hanyaHariIni: Boolean = false) {
         val sekarang = Calendar.getInstance()
         val mulai = DataTugas.hitungWaktuMulai(kegiatan, sekarang) ?: return
-        if (mulai.before(sekarang)) mulai.add(Calendar.DATE, 1)
-        // Kegiatan khusus hari tertentu: tidak perlu alarm di hari lain (dipasang ulang setiap reset harian)
-        if (!kegiatan.berlakuPada(mulai)) return
+        if (hanyaHariIni) {
+            // Kegiatan pengganti: hanya berlaku hari ini, tanpa cek jadwal asli
+            if (mulai.before(sekarang)) return
+        } else {
+            if (mulai.before(sekarang)) mulai.add(Calendar.DATE, 1)
+            // Kegiatan khusus hari tertentu: tidak perlu alarm di hari lain (dipasang ulang setiap reset harian)
+            if (!kegiatan.berlakuPada(mulai)) return
+        }
 
         val nama = DataTugas.formatTeksKegiatan(kegiatan)
         val kode = kodeAlarm(idKelompok, kegiatan.id)
@@ -98,10 +103,10 @@ object Penjadwal {
     }
 
     /** Pasang alarm semua kegiatan kelompok aktif yang belum beres. */
-    fun aturAlarmKelompok(context: Context, kelompok: KelompokTugas) {
+    fun aturAlarmKelompok(context: Context, kelompok: KelompokTugas, lewati: Set<Int> = emptySet()) {
         if (!kelompok.isNotifAktif) return
         for (keg in kelompok.daftarKegiatan) {
-            if (!keg.selesai && !keg.tidakSelesai) aturAlarmKegiatan(context, kelompok.id, keg)
+            if (keg.id !in lewati && !keg.selesai && !keg.tidakSelesai) aturAlarmKegiatan(context, kelompok.id, keg)
         }
     }
 

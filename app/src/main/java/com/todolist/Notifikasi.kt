@@ -217,11 +217,11 @@ object Notifikasi {
     }
 
     /** Ringkasan pagi/malam; tidak tampil bila tidak ada yang perlu dilaporkan. */
-    fun tampilkanRingkasan(context: Context, daftar: List<KelompokTugas>, pagi: Boolean) {
+    fun tampilkanRingkasan(context: Context, daftar: List<KelompokTugas>, pagi: Boolean, pengganti: List<com.todolist.asisten.Pengganti> = emptyList()) {
         pastikanSaluran(context)
         if (!boleh(context)) return
         val (judul, isi) = DataTugas.teksRingkasan(
-            DataTugas.hitungRingkasanHariIni(daftar, Calendar.getInstance()), pagi
+            DataTugas.hitungRingkasanHariIni(daftar, Calendar.getInstance(), pengganti), pagi
         ) ?: return
         val notifikasi = NotificationCompat.Builder(context, CHANNEL_ID_RINGKASAN)
             .setSmallIcon(android.R.drawable.ic_menu_agenda)

@@ -1,6 +1,8 @@
 package com.todolist
 
 import android.content.Context
+import com.todolist.asisten.AksiAsisten
+import com.todolist.asisten.Pengganti
 import com.todolist.data.RepoRutinitas
 import java.util.Calendar
 
@@ -13,18 +15,82 @@ object AksiRutinitas {
     private const val KUNCI_TANGGAL_RESET = "TANGGAL_RESET_TERAKHIR"
 
     private fun repo(context: Context) = RepoRutinitas.ambil(context)
+    private fun daoPengganti(context: Context) = DatabaseRutinku.ambil(context).penggantiDao()
 
-    /** Menyamakan alarm & notifikasi satu kelompok dengan statusnya. */
-    fun selaraskan(context: Context, kelompok: KelompokTugas) {
+    /**
+     * Menyamakan alarm & notifikasi satu kelompok dengan statusnya. Kegiatan yang hari ini dipindah
+     * tidak memakai alarm jadwal aslinya; kegiatan pindahan hari ini dipasang dengan jam barunya.
+     */
+    suspend fun selaraskan(context: Context, kelompok: KelompokTugas) {
+        val pengganti = daoPengganti(context).semua()
+        val sekarang = Calendar.getInstance()
         Penjadwal.batalkanAlarmKelompok(context, kelompok)
-        if (kelompok.isNotifAktif) Penjadwal.aturAlarmKelompok(context, kelompok)
+        if (kelompok.isNotifAktif) Penjadwal.aturAlarmKelompok(context, kelompok, DataTugas.lewatiAlarm(kelompok, pengganti, sekarang))
+        for ((id, keg) in DataTugas.alarmPengganti(listOf(kelompok), pengganti, sekarang)) {
+            Penjadwal.aturAlarmKegiatan(context, id, keg, hanyaHariIni = true)
+        }
         Notifikasi.tampilkanKelompok(context, kelompok)
+    }
+
+    /** Hal yang bisa dibatalkan setelah perintah asisten dijalankan. */
+    sealed interface Urungan {
+        /** Pengganti baru dihapus; [lama] = pengganti sebelumnya untuk kunci yang sama (bila ada). */
+        data class HapusPengganti(val baru: Pengganti, val lama: Pengganti?) : Urungan
+        data class TandaiBatal(val idKelompok: Int, val idKegiatan: Int) : Urungan
+        data class KembalikanKelompok(val salinan: KelompokTugas) : Urungan
+    }
+
+    /** Menjalankan perintah asisten. Mengembalikan cara mengurungkannya, atau null bila target tidak ada. */
+    suspend fun jalankan(context: Context, aksi: AksiAsisten): Urungan? {
+        val kelompok = repo(context).satu(aksi.idKelompok) ?: return null
+        if (kelompok.daftarKegiatan.none { it.id == aksi.idKegiatan }) return null
+        return when (aksi) {
+            is AksiAsisten.PindahHari -> simpanPengganti(context, kelompok, Pengganti(aksi.idKelompok, aksi.idKegiatan, aksi.tanggalAsal, aksi.tanggalBaru))
+            is AksiAsisten.UbahJam -> simpanPengganti(context, kelompok, Pengganti(aksi.idKelompok, aksi.idKegiatan, aksi.tanggal, aksi.tanggal, aksi.jamBaru))
+            is AksiAsisten.Tandai -> {
+                tandaiKegiatan(context, aksi.idKelompok, aksi.idKegiatan, true) ?: return null
+                Urungan.TandaiBatal(aksi.idKelompok, aksi.idKegiatan)
+            }
+            is AksiAsisten.Hapus -> {
+                val salinan = kelompok.copy(daftarKegiatan = kelompok.daftarKegiatan.map { it.copy() }.toMutableList())
+                Penjadwal.batalkanAlarmKelompok(context, kelompok)
+                Notifikasi.batalkan(context, Notifikasi.idNotifPengingat(aksi.idKelompok, aksi.idKegiatan))
+                val baru = repo(context).ubah(aksi.idKelompok) { k -> k.daftarKegiatan.removeAll { it.id == aksi.idKegiatan } } ?: return null
+                selaraskan(context, baru)
+                Urungan.KembalikanKelompok(salinan)
+            }
+        }
+    }
+
+    private suspend fun simpanPengganti(context: Context, kelompok: KelompokTugas, p: Pengganti): Urungan {
+        val dao = daoPengganti(context)
+        val lama = dao.semua().find { it.idKelompok == p.idKelompok && it.idKegiatan == p.idKegiatan && it.tanggalAsal == p.tanggalAsal }
+        dao.simpan(p)
+        selaraskan(context, kelompok)
+        return Urungan.HapusPengganti(p, lama)
+    }
+
+    suspend fun urungkan(context: Context, u: Urungan) {
+        when (u) {
+            is Urungan.HapusPengganti -> {
+                val dao = daoPengganti(context)
+                dao.hapus(u.baru.idKelompok, u.baru.idKegiatan, u.baru.tanggalAsal)
+                u.lama?.let { dao.simpan(it) }
+                repo(context).satu(u.baru.idKelompok)?.let { selaraskan(context, it) }
+            }
+            is Urungan.TandaiBatal -> tandaiKegiatan(context, u.idKelompok, u.idKegiatan, false)
+            is Urungan.KembalikanKelompok -> {
+                repo(context).simpan(u.salinan)
+                selaraskan(context, u.salinan)
+            }
+        }
     }
 
     /** Kelompok yang masa aktifnya habis dinonaktifkan; kegiatan yang jamnya lewat ditandai terlewat. */
     suspend fun segarkanStatus(context: Context): List<KelompokTugas> {
+        val pengganti = daoPengganti(context).semua()
         val (daftar, berubah) = repo(context).ubahSemua {
-            DataTugas.terapkanMasaAktifDanTerlewat(it, Calendar.getInstance())
+            DataTugas.terapkanMasaAktifDanTerlewat(it, Calendar.getInstance(), pengganti)
         }
         daftar.filter { it.id in berubah }.forEach { Notifikasi.tampilkanKelompok(context, it) }
         return daftar
@@ -49,23 +115,37 @@ object AksiRutinitas {
 
         // Catat hasil hari terakhir SEBELUM status di-reset (termasuk kelompok yang masa aktifnya baru habis)
         if (tanggalTerakhir != null) {
-            val snapshot = DataTugas.buatSnapshotRiwayat(repo(context).semua(), tanggalTerakhir)
+            val snapshot = DataTugas.buatSnapshotRiwayat(repo(context).semua(), tanggalTerakhir, daoPengganti(context).semua())
             if (snapshot.isNotEmpty()) DatabaseRutinku.ambil(context).riwayatDao().simpanSemua(snapshot)
         }
 
+        val pengganti = daoPengganti(context).semua()
         val (daftar, berubah) = repo(context).ubahSemua { semua ->
-            DataTugas.terapkanMasaAktifDanTerlewat(semua, sekarang) +
+            DataTugas.terapkanMasaAktifDanTerlewat(semua, sekarang, pengganti) +
                 DataTugas.mulaiHariBaru(semua, sekarang)
         }
         prefs.edit().putString(KUNCI_TANGGAL_RESET, tanggalHariIni).apply()
-        daftar.filter { it.id in berubah }.forEach { selaraskan(context, it) }
+        // Pengganti kedaluwarsa / yatim dibuang; kelompok dengan pengganti hari ini ikut diselaraskan
+        val bersih = DataTugas.bersihkanPengganti(daftar, pengganti, sekarang)
+        if (bersih.size != pengganti.size) {
+            daoPengganti(context).hapusSemua()
+            daoPengganti(context).simpanSemua(bersih)
+        }
+        val adaPindahan = bersih.filter { it.tanggalBaru == tanggalHariIni || it.tanggalAsal == tanggalHariIni }.map { it.idKelompok }
+        daftar.filter { it.id in berubah || it.id in adaPindahan }.forEach { selaraskan(context, it) }
     }
 
     /** Menampilkan ulang notifikasi & memasang ulang alarm kelompok aktif (mis. setelah HP restart). */
     suspend fun pulihkan(context: Context) {
-        for (kelompok in repo(context).semua().filter { it.isNotifAktif }) {
+        val pengganti = daoPengganti(context).semua()
+        val sekarang = Calendar.getInstance()
+        val semua = repo(context).semua()
+        for (kelompok in semua.filter { it.isNotifAktif }) {
             Notifikasi.tampilkanKelompok(context, kelompok)
-            Penjadwal.aturAlarmKelompok(context, kelompok)
+            Penjadwal.aturAlarmKelompok(context, kelompok, DataTugas.lewatiAlarm(kelompok, pengganti, sekarang))
+        }
+        for ((id, keg) in DataTugas.alarmPengganti(semua, pengganti, sekarang)) {
+            Penjadwal.aturAlarmKegiatan(context, id, keg, hanyaHariIni = true)
         }
     }
 

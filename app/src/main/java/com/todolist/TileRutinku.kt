@@ -23,7 +23,10 @@ class TileRutinku : TileService() {
         super.onStartListening()
         pekerjaan?.cancel()
         pekerjaan = cakupanAplikasi.launch {
-            val ringkasan = DataTugas.hitungRingkasanHariIni(RepoRutinitas.ambil(this@TileRutinku).semua(), Calendar.getInstance())
+            val ringkasan = DataTugas.hitungRingkasanHariIni(
+                RepoRutinitas.ambil(this@TileRutinku).semua(), Calendar.getInstance(),
+                DatabaseRutinku.ambil(this@TileRutinku).penggantiDao().semua()
+            )
             withContext(Dispatchers.Main) { tampilkan(ringkasan) }
         }
     }

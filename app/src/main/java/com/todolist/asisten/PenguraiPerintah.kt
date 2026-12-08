@@ -122,7 +122,7 @@ object PenguraiPerintah {
         val aksi = cocok.flatMap { (k, keg) ->
             val asal = tanggalAsal(k, keg, sekarang) ?: return@flatMap emptyList()
             tujuan.mapNotNull { t ->
-                hariAktif(t, asal)?.let { baru -> AksiAsisten.PindahHari(k.id, keg.id, asal, baru, t.id) }
+                hariAktif(t, asal, sekarang)?.let { baru -> AksiAsisten.PindahHari(k.id, keg.id, asal, baru, t.id) }
             }
         }
         if (aksi.isEmpty()) return null
@@ -130,21 +130,28 @@ object PenguraiPerintah {
     }
 
     /** Tanggal terdekat mulai [dari] (s.d. +6) saat rutinitas [k] menyala. */
-    private fun hariAktif(k: KelompokTugas, dari: String): String? {
+    private fun hariAktif(k: KelompokTugas, dari: String, sekarang: Calendar): String? {
         val hari = DataTugas.parseKunciTanggal(dari)?.apply { set(Calendar.HOUR_OF_DAY, 12) } ?: return null
         repeat(7) {
-            if (if (k.berjadwal()) k.terjadwalPada(hari) else k.isNotifAktif) return DataTugas.kunciTanggal(hari)
+            if (menyalaPada(k, hari, sekarang)) return DataTugas.kunciTanggal(hari)
             hari.add(Calendar.DATE, 1)
         }
         return null
     }
 
+    /**
+     * Rutinitas tampil pada [hari]: hari ini = status menyala sekarang (termasuk rutinitas berjadwal yang
+     * dinyalakan manual); hari lain = jadwalnya (tanpa jadwal: selama menyala).
+     */
+    private fun menyalaPada(k: KelompokTugas, hari: Calendar, sekarang: Calendar): Boolean =
+        if (DataTugas.kunciTanggal(hari) == DataTugas.kunciTanggal(sekarang)) k.isNotifAktif
+        else if (k.berjadwal()) k.terjadwalPada(hari) else k.isNotifAktif
+
     /** Hari terdekat (hari ini s.d. +6) di mana kegiatan muncul di rutinitasnya. */
     private fun tanggalAsal(k: KelompokTugas, keg: ItemKegiatan, sekarang: Calendar): String? {
         val hari = (sekarang.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 12) }
         repeat(7) {
-            val aktif = if (k.berjadwal()) k.terjadwalPada(hari) else k.isNotifAktif
-            if (aktif && keg.berlakuPada(hari)) return DataTugas.kunciTanggal(hari)
+            if (menyalaPada(k, hari, sekarang) && keg.berlakuPada(hari)) return DataTugas.kunciTanggal(hari)
             hari.add(Calendar.DATE, 1)
         }
         return null

@@ -71,4 +71,28 @@ class PindahRutinitasTest {
         val aksi = PenguraiPerintah.urai("pindah tidur ke jumat", listOf(kamis()), sekarang)!!.aksi
         assertEquals(AksiAsisten.PindahHari(1, 2, "2026-12-08", "2026-12-11"), aksi)
     }
+
+    /** Seperti di HP pengguna: rutinitas per hari (berjadwal) yang semuanya dinyalakan manual, kegiatan tanpa jam. */
+    private fun sepekan(): List<KelompokTugas> = listOf(
+        Calendar.TUESDAY to "Selasa", Calendar.WEDNESDAY to "Rabu", Calendar.FRIDAY to "Jumat",
+        Calendar.SATURDAY to "Sabtu", Calendar.SUNDAY to "Minggu"
+    ).mapIndexed { i, (hari, nama) ->
+        val keg = when (nama) {
+            "Jumat" -> "Jumatan"; "Sabtu" -> "Malam mingguan"; "Minggu" -> "Libur"; else -> "Tidur"
+        }
+        KelompokTugas(i + 1, nama, mutableListOf(ItemKegiatan(1, keg)), hariPengulangan = mutableListOf(hari), isNotifAktif = true)
+    }
+
+    @Test
+    fun rutinitasDinyalakanManual_pindahHariIni_danMasukBlokRutinitasTujuan() {
+        val semua = sepekan()
+        val aksi = PenguraiPerintah.urai("pindah jumatan ke minggu", semua, sekarang)!!.aksi as AksiAsisten.PindahHari
+        assertEquals(AksiAsisten.PindahHari(3, 1, "2026-12-08", "2026-12-08", idKelompokTujuan = 5), aksi)
+        assertEquals("Pindah \"Jumatan\": Jumat → Minggu (hari ini)", aksi.teksPratinjau(semua, sekarang))
+        val lini = DataTugas.liniWaktuHariIni(semua, sekarang, listOf(keP(aksi)))
+        assertEquals(
+            listOf("Tidur/Selasa", "Tidur/Rabu", "Malam mingguan/Sabtu", "Libur/Minggu", "Jumatan/Minggu"),
+            lini.map { "${it.kegiatan.nama}/${it.kelompokTampil.judul}" }
+        )
+    }
 }

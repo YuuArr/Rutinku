@@ -526,7 +526,12 @@ object DataTugas {
         daftar: List<KelompokTugas>, sekarang: Calendar, pengganti: List<Pengganti> = emptyList()
     ): List<KegiatanTerjadwal> =
         kegiatanEfektif(daftar, sekarang, pengganti).filter { !isDitunda(it.kegiatan, sekarang) }
-            .sortedWith(compareBy<KegiatanTerjadwal> { it.kegiatan.waktuJam.isEmpty() }.thenBy { it.kegiatan.waktuJam })
+            .sortedWith(
+                compareBy<KegiatanTerjadwal> { it.kegiatan.waktuJam.isEmpty() }.thenBy { it.kegiatan.waktuJam }
+                    // Jam sama / tanpa jam: ikut urutan rutinitas tempatnya tampil; pindahan di akhir blok rutinitas itu
+                    .thenBy { t -> daftar.indexOfFirst { it.id == t.kelompokTampil.id } }
+                    .thenBy { if (it.tampilDi != null) 1 else 0 }
+            )
 
     /**
      * Ringkasan kegiatan hari ini dari kelompok yang aktif. Kegiatan yang ditunda ke besok

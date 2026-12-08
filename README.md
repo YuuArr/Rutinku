@@ -3,7 +3,16 @@
 Aplikasi Android pengingat rutinitas harian dengan asisten: ketik perintah biasa
 ("pindah tidur ke jumat", "tunda olahraga 30 menit") dan dapatkan saran dari cuaca serta kebiasaanmu sendiri.
 
-<!-- Tangkapan layar: docs/gambar/ -->
+<p align="center">
+  <img src="docs/gambar/hari-ini.jpg" width="200" alt="Hari ini">
+  <img src="docs/gambar/pindah-urungkan.jpg" width="200" alt="Perintah pindah dengan Urungkan">
+  <img src="docs/gambar/rutinitas.jpg" width="200" alt="Daftar rutinitas">
+</p>
+<p align="center">
+  <img src="docs/gambar/rutinitas-baru.jpg" width="200" alt="Rutinitas baru">
+  <img src="docs/gambar/statistik.jpg" width="200" alt="Statistik">
+  <img src="docs/gambar/setelan-asisten.jpg" width="200" alt="Setelan asisten">
+</p>
 
 ## Fitur
 

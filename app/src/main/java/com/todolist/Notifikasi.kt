@@ -217,12 +217,16 @@ object Notifikasi {
     }
 
     /** Ringkasan pagi/malam; tidak tampil bila tidak ada yang perlu dilaporkan. */
-    fun tampilkanRingkasan(context: Context, daftar: List<KelompokTugas>, pagi: Boolean, pengganti: List<com.todolist.asisten.Pengganti> = emptyList()) {
+    fun tampilkanRingkasan(
+        context: Context, daftar: List<KelompokTugas>, pagi: Boolean,
+        pengganti: List<com.todolist.asisten.Pengganti> = emptyList(), saran: String? = null
+    ) {
         pastikanSaluran(context)
         if (!boleh(context)) return
-        val (judul, isi) = DataTugas.teksRingkasan(
+        val (judul, isiDasar) = DataTugas.teksRingkasan(
             DataTugas.hitungRingkasanHariIni(daftar, Calendar.getInstance(), pengganti), pagi
         ) ?: return
+        val isi = if (saran.isNullOrEmpty()) isiDasar else "$isiDasar\nSaran: $saran"
         val notifikasi = NotificationCompat.Builder(context, CHANNEL_ID_RINGKASAN)
             .setSmallIcon(android.R.drawable.ic_menu_agenda)
             .setContentTitle(judul)

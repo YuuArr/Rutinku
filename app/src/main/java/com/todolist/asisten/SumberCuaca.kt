@@ -28,8 +28,8 @@ object SumberCuaca {
     private const val UMUR_CACHE = 3 * 60 * 60 * 1000L
     private const val BATAS_WAKTU = 8_000
 
-    /** Prakiraan untuk hari ini, atau null. */
-    suspend fun ambil(context: Context): PrakiraanCuaca? = withContext(Dispatchers.IO) {
+    /** Prakiraan untuk hari ini, atau null. [bolehUnduh] false = hanya dari cache (mis. di receiver). */
+    suspend fun ambil(context: Context, bolehUnduh: Boolean = true): PrakiraanCuaca? = withContext(Dispatchers.IO) {
         try {
             val lokasi = lokasi(context) ?: return@withContext null
             val kunciLokasi = String.format(Locale.ROOT, "%.2f,%.2f", lokasi.first, lokasi.second)
@@ -40,6 +40,8 @@ object SumberCuaca {
                 sekarang - prefs.getLong(KUNCI_WAKTU, 0) in 0 until UMUR_CACHE
             ) {
                 tersimpan
+            } else if (!bolehUnduh) {
+                tersimpan ?: return@withContext null
             } else {
                 val url = String.format(
                     Locale.ROOT,

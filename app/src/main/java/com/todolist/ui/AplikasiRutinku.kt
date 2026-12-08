@@ -31,7 +31,9 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -74,7 +76,15 @@ fun AplikasiRutinku(vm: RutinkuViewModel, bukaKelompok: Int?, bukaFokus: Boolean
     val snackbar = remember { SnackbarHostState() }
     val ditunda by vm.ditunda.collectAsStateWithLifecycle()
 
+    val mintaPersetujuanAi by vm.mintaPersetujuanAi.collectAsStateWithLifecycle()
+
     LaunchedEffect(Unit) { vm.pesan.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) {
+        vm.urungan.collect { (teks, u) ->
+            val hasil = snackbar.showSnackbar(teks, actionLabel = "Urungkan", duration = SnackbarDuration.Long)
+            if (hasil == SnackbarResult.ActionPerformed) vm.urungkan(u)
+        }
+    }
     LaunchedEffect(bukaKelompok, bukaFokus) {
         if (bukaFokus) {
             nav.navigate(Rute.fokus()) { launchSingleTop = true }
@@ -152,6 +162,7 @@ fun AplikasiRutinku(vm: RutinkuViewModel, bukaKelompok: Int?, bukaFokus: Boolean
     }
 
     DialogDitunda(ditunda, onTutup = vm::tutupDialogDitunda)
+    if (mintaPersetujuanAi) DialogPersetujuanAi(vm::jawabPersetujuanAi)
 }
 
 @Composable

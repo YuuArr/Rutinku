@@ -104,6 +104,7 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
     val acara by vm.acara.collectAsStateWithLifecycle()
     val risiko by vm.risiko.collectAsStateWithLifecycle()
     val pengganti by vm.pengganti.collectAsStateWithLifecycle()
+    val saran by vm.saran.collectAsStateWithLifecycle()
     var saringan by rememberSaveable { mutableStateOf<Int?>(null) }
     val semua = daftar
     if (semua == null) {
@@ -132,8 +133,18 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
                 onBuka = { b -> bukaDetail(b.kelompok.id) }
             )
         }
+        if (saran.saran.isNotEmpty()) {
+            item(key = "saran") { KartuSaran(saran.saran, saran.cuaca, vm::jalankanSaran, vm::abaikanSaran) }
+        }
         fokus?.let { f -> item(key = "fokus") { KartuSesiFokus(f) { bukaFokus(-1, -1) } } }
-        item(key = "tambah") { KolomTambahCepat(semua, vm::tambahCepat, Modifier.padding(top = 8.dp, bottom = 4.dp)) }
+        item(key = "tambah") {
+            val asisten = AsistenTambahCepat(
+                jalankan = vm::jalankanPerintah,
+                pahamiAi = if (vm.aiTersedia()) vm::pahamiDenganAi else null,
+                mintaPersetujuan = if (vm.perluPersetujuanAi()) vm::tampilkanPersetujuanAi else null
+            )
+            KolomTambahCepat(semua, vm::tambahCepat, Modifier.padding(top = 8.dp, bottom = 4.dp), asisten = asisten)
+        }
         if (kelompokLini.size >= 2) {
             item(key = "chip") { ChipRutinitas(kelompokLini, saringanAktif) { saringan = it } }
         }
@@ -160,7 +171,8 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
                         kegiatan = baris.item.kegiatan,
                         status = DataTugas.statusKegiatan(baris.item.kegiatan, sekarang),
                         onCentang = { vm.tandai(baris.item.kelompok.id, baris.item.kegiatan.id, it) },
-                        keterangan = baris.item.kelompok.judul,
+                        keterangan = baris.item.kelompok.judul +
+                            (baris.item.pindahanDari?.let { " · Pindahan dari $it" } ?: ""),
                         warnaKeterangan = warnaAksen(baris.item.kelompok.indeksWarna),
                         bentrok = baris.bentrok,
                         risiko = risiko[baris.item.kelompok.id to baris.item.kegiatan.id],

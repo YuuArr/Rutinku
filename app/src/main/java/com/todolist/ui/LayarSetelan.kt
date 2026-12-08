@@ -27,6 +27,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
+import com.todolist.asisten.KlienAsisten
+import com.todolist.asisten.SumberCuaca
+import kotlinx.coroutines.launch
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -80,11 +88,33 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
         cekUlang++
         Setelan.aturKalender(context, diberi)
     }
+    // Asisten
+    val mintaAi by vm.mintaPersetujuanAi.collectAsStateWithLifecycle()
+    var saranCuaca by remember { mutableStateOf(Setelan.saranCuaca(context)) }
+    var saranKebiasaan by remember { mutableStateOf(Setelan.saranKebiasaan(context)) }
+    val aiOnline = remember(mintaAi, cekUlang) { Setelan.aiOnline(context) }
+    var aiOnlineLokal by remember(aiOnline) { mutableStateOf(aiOnline) }
+    var kota by remember { mutableStateOf(Setelan.kotaManual(context)) }
+    var dialogKota by remember { mutableStateOf(false) }
+    val bolehLokasi = remember(cekUlang) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    }
+    val mintaIzinLokasi = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { diberi ->
+        cekUlang++
+        // Ditolak: tawarkan kota manual
+        if (!diberi && kota.isEmpty()) dialogKota = true
+        vm.segarkanSaran()
+    }
     val peluncurEkspor = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.ekspor(uri)
     }
     val peluncurImpor = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.bacaCadangan(uri)
+    }
+
+    if (dialogKota) DialogKota(kota, onTutup = { dialogKota = false }) { baru ->
+        kota = baru
+        vm.segarkanSaran()
     }
 
     LazyColumn(
@@ -141,6 +171,54 @@ fun LayarSetelan(vm: RutinkuViewModel, padding: PaddingValues) {
                 if (!aktif) Setelan.aturKalender(context, false)
                 else if (Kalender.bolehBaca(context)) Setelan.aturKalender(context, true)
                 else mintaIzinKalender.launch(Manifest.permission.READ_CALENDAR)
+            }
+        }
+
+        item { JudulSetelan("Asisten") }
+        item {
+            BarisSakelar(
+                "Saran cuaca",
+                if (saranCuaca && !bolehLokasi && kota.isEmpty()) "Butuh lokasi perkiraan atau kota — ketuk Kota di bawah"
+                else "Prakiraan Open-Meteo dari lokasi perkiraan (bukan GPS) atau kota pilihanmu",
+                saranCuaca
+            ) { aktif ->
+                saranCuaca = aktif
+                Setelan.aturSaranCuaca(context, aktif)
+                if (aktif && !bolehLokasi && kota.isEmpty()) mintaIzinLokasi.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                vm.segarkanSaran()
+            }
+        }
+        if (saranCuaca) item {
+            ListItemKaca(
+                headlineContent = { Text("Kota untuk cuaca") },
+                supportingContent = { Text(kota.ifEmpty { if (bolehLokasi) "Memakai lokasi HP" else "Belum diisi" }) },
+                leadingContent = { Icon(Icons.Outlined.Place, null) },
+                modifier = Modifier.clickable { dialogKota = true }
+            )
+        }
+        item {
+            BarisSakelar(
+                "Saran dari kebiasaan", "Dari riwayat di HP ini (kegiatan yang sering terlewat). Tidak dikirim ke mana pun.",
+                saranKebiasaan
+            ) { aktif ->
+                saranKebiasaan = aktif
+                Setelan.aturSaranKebiasaan(context, aktif)
+                vm.segarkanSaran()
+            }
+        }
+        if (KlienAsisten.adaServer) item {
+            BarisSakelar(
+                "AI daring (Gemini)",
+                "Memahami kalimat bebas & menyempurnakan saran. Mengirim kalimat, nama & jam kegiatan, dan ringkasan cuaca ke server.",
+                aiOnlineLokal
+            ) { aktif ->
+                if (aktif && !Setelan.persetujuanAiDitanya(context)) {
+                    vm.tampilkanPersetujuanAi()
+                } else {
+                    aiOnlineLokal = aktif
+                    Setelan.aturAiOnline(context, aktif)
+                    vm.segarkanSaran()
+                }
             }
         }
 
@@ -266,4 +344,50 @@ private fun ListItemKaca(
             modifier = modifier
         )
     }
+}
+
+/** Isi / hapus kota cuaca manual (dicari lewat geocoding Open-Meteo). */
+@Composable
+private fun DialogKota(awal: String, onTutup: () -> Unit, onSimpan: (String) -> Unit) {
+    val context = LocalContext.current
+    val cakupan = rememberCoroutineScope()
+    var teks by remember { mutableStateOf(awal) }
+    var galat by remember { mutableStateOf<String?>(null) }
+    var mencari by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onTutup,
+        title = { Text("Kota untuk cuaca") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = teks, onValueChange = { teks = it; galat = null }, singleLine = true,
+                    label = { Text("Nama kota") }, isError = galat != null,
+                    supportingText = { Text(galat ?: "Kosongkan untuk memakai lokasi HP") }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !mencari, onClick = {
+                if (teks.isBlank()) {
+                    Setelan.aturKotaManual(context, "")
+                    onSimpan("")
+                    onTutup()
+                    return@TextButton
+                }
+                mencari = true
+                cakupan.launch {
+                    val hasil = SumberCuaca.cariKota(teks)
+                    mencari = false
+                    if (hasil == null) {
+                        galat = "Kota tidak ditemukan atau tidak ada internet"
+                    } else {
+                        Setelan.aturKotaManual(context, hasil.first, hasil.second, hasil.third)
+                        onSimpan(hasil.first)
+                        onTutup()
+                    }
+                }
+            }) { Text(if (mencari) "Mencari…" else "Simpan") }
+        },
+        dismissButton = { TextButton(onClick = onTutup) { Text("Batal") } }
+    )
 }

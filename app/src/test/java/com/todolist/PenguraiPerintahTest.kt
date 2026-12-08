@@ -109,4 +109,14 @@ class PenguraiPerintahTest {
         assertEquals("Tandai \"Minum\" selesai", AksiAsisten.Tandai(1, 3).teksPratinjau(semua, sekarang))
         assertEquals("Hapus \"Baca buku\" dari Pagi", AksiAsisten.Hapus(1, 2).teksPratinjau(semua, sekarang))
     }
+
+    @Test
+    fun kegiatanBaruBerawalanKataKerja_bukanPerintah() {
+        // "buang"/"beres" juga awal nama kegiatan sehari-hari: tanpa kegiatan yang cocok, tambah seperti biasa
+        assertNull(urai("Buang sampah jam 7"))
+        assertNull(urai("Beres-beres kamar jam 9 pagi"))
+        assertNull(urai("hapus riwayat chat"))
+        // Kegiatan yang ada tetap dikenali
+        assertEquals(AksiAsisten.Hapus(1, 2), urai("hapus baca buku")?.aksi)
+    }
 }

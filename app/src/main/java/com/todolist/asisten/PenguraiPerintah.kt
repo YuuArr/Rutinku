@@ -66,8 +66,10 @@ object PenguraiPerintah {
                     else AksiAsisten.UbahJam(k.id, keg.id, hariIni, DataTugas.hitungJamSelesai(keg.waktuJam, menit))
                 }
             }
-            in KATA_SELESAI -> hasil(sisa, semua) { k, keg -> AksiAsisten.Tandai(k.id, keg.id) }
-            in KATA_HAPUS -> hasil(sisa, semua) { k, keg -> AksiAsisten.Hapus(k.id, keg.id) }
+            // "Buang sampah", "Beres-beres kamar": juga nama kegiatan sehari-hari. Tanpa kegiatan yang cocok,
+            // kalimat dianggap kegiatan baru (null), bukan perintah yang tidak dipahami.
+            in KATA_SELESAI -> if (cocokkan(sisa, semua).isEmpty()) null else hasil(sisa, semua) { k, keg -> AksiAsisten.Tandai(k.id, keg.id) }
+            in KATA_HAPUS -> if (cocokkan(sisa, semua).isEmpty()) null else hasil(sisa, semua) { k, keg -> AksiAsisten.Hapus(k.id, keg.id) }
             else -> {
                 // "olahraga jam 4 sore aja": hanya perintah bila kegiatannya sudah ada
                 val m = RE_AJA.find(t) ?: return null

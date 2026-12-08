@@ -66,7 +66,9 @@ object AksiRutinitas {
         val dao = daoPengganti(context)
         val lama = dao.semua().find { it.idKelompok == p.idKelompok && it.idKegiatan == p.idKegiatan && it.tanggalAsal == p.tanggalAsal }
         dao.simpan(p)
-        selaraskan(context, kelompok)
+        // Kegiatan yang sudah terlewat lalu dipindah: hapus tanda terlewat (urungkan → segarkanStatus menandai lagi)
+        val terbaru = repo(context).ubah(kelompok.id) { DataTugas.siapkanPengganti(it, p, Calendar.getInstance()) } ?: kelompok
+        selaraskan(context, terbaru)
         return Urungan.HapusPengganti(p, lama)
     }
 
@@ -76,6 +78,7 @@ object AksiRutinitas {
                 val dao = daoPengganti(context)
                 dao.hapus(u.baru.idKelompok, u.baru.idKegiatan, u.baru.tanggalAsal)
                 u.lama?.let { dao.simpan(it) }
+                segarkanStatus(context)
                 repo(context).satu(u.baru.idKelompok)?.let { selaraskan(context, it) }
             }
             is Urungan.TandaiBatal -> tandaiKegiatan(context, u.idKelompok, u.idKegiatan, false)

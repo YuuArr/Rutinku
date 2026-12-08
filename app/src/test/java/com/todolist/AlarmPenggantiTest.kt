@@ -32,4 +32,16 @@ class AlarmPenggantiTest {
         val k = senin().apply { daftarKegiatan[0].selesai = true }
         assertEquals(0, DataTugas.alarmPengganti(listOf(k), listOf(Pengganti(1, 1, "2026-12-07", "2026-12-10")), tgl(10)).size)
     }
+
+    @Test
+    fun pindahKegiatanTerlewat_statusTerlewatDihapus() {
+        val k = senin().apply { daftarKegiatan[0].tidakSelesai = true }
+        // Dipindah dari hari ini: tanda terlewat dibuang agar tampil & berbunyi di hari barunya
+        assertEquals(true, DataTugas.siapkanPengganti(k, Pengganti(1, 1, "2026-12-07", "2026-12-08"), tgl(7)))
+        assertEquals(false, k.daftarKegiatan[0].tidakSelesai)
+        // Pengganti untuk hari lain tidak mengubah status hari ini
+        val k2 = senin().apply { daftarKegiatan[1].tidakSelesai = true }
+        assertEquals(false, DataTugas.siapkanPengganti(k2, Pengganti(1, 2, "2026-12-14", "2026-12-15"), tgl(7)))
+        assertEquals(true, k2.daftarKegiatan[1].tidakSelesai)
+    }
 }

@@ -370,6 +370,18 @@ object DataTugas {
         return HARI_SEPEKAN.first { it.first == hari }.second
     }
 
+    /**
+     * Sebelum pengganti [p] disimpan: bila kegiatan dipindah/diubah jamnya dari hari ini dan sudah ditandai
+     * terlewat, tanda itu dibuang agar tampil & berbunyi lagi di jadwal barunya. Mengembalikan true bila berubah.
+     */
+    fun siapkanPengganti(kelompok: KelompokTugas, p: Pengganti, sekarang: Calendar): Boolean {
+        if (p.tanggalAsal != kunciTanggal(sekarang)) return false
+        val keg = kelompok.daftarKegiatan.find { it.id == p.idKegiatan } ?: return false
+        if (!keg.tidakSelesai || keg.selesai) return false
+        keg.tidakSelesai = false
+        return true
+    }
+
     /** ID kegiatan [kelompok] yang alarm jadwal aslinya dilewati hari ini karena punya pengganti dari hari ini. */
     fun lewatiAlarm(kelompok: KelompokTugas, pengganti: List<Pengganti>, sekarang: Calendar): Set<Int> {
         val hari = kunciTanggal(sekarang)

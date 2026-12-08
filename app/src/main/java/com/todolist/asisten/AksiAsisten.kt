@@ -12,9 +12,13 @@ sealed interface AksiAsisten {
     val idKelompok: Int
     val idKegiatan: Int
 
-    /** Pindah sekali saja: kegiatan tidak muncul di [tanggalAsal], muncul di [tanggalBaru]. Jadwal tetap. */
+    /**
+     * Pindah sekali saja: kegiatan tidak muncul di [tanggalAsal], muncul di [tanggalBaru]. Jadwal tetap.
+     * [idKelompokTujuan] ≠ 0: di hari baru kegiatan tampil sebagai bagian rutinitas itu (label, warna, urutan).
+     */
     data class PindahHari(
-        override val idKelompok: Int, override val idKegiatan: Int, val tanggalAsal: String, val tanggalBaru: String
+        override val idKelompok: Int, override val idKegiatan: Int, val tanggalAsal: String, val tanggalBaru: String,
+        val idKelompokTujuan: Int = 0
     ) : AksiAsisten
 
     /** Ubah jam kegiatan untuk [tanggal] saja. */
@@ -43,7 +47,20 @@ fun AksiAsisten.teksPratinjau(semua: List<KelompokTugas>, sekarang: Calendar = C
     val keg = kelompok?.daftarKegiatan?.find { it.id == idKegiatan }
     val nama = "\"${keg?.nama ?: "?"}\""
     return when (this) {
-        is AksiAsisten.PindahHari -> "Pindah $nama (${kelompok?.judul}): ${namaHari(tanggalAsal)} → ${namaHari(tanggalBaru)}"
+        is AksiAsisten.PindahHari -> {
+            val tujuan = semua.find { it.id == idKelompokTujuan }
+            if (idKelompokTujuan == 0 || tujuan == null) {
+                "Pindah $nama (${kelompok?.judul}): ${namaHari(tanggalAsal)} → ${namaHari(tanggalBaru)}"
+            } else {
+                val besok = DataTugas.kunciTanggal((sekarang.clone() as Calendar).apply { add(Calendar.DATE, 1) })
+                val kapan = when (tanggalBaru) {
+                    DataTugas.kunciTanggal(sekarang) -> "hari ini"
+                    besok -> "besok"
+                    else -> namaHari(tanggalBaru)
+                }
+                "Pindah $nama: ${kelompok?.judul} → ${tujuan.judul} ($kapan)"
+            }
+        }
         is AksiAsisten.UbahJam -> {
             val kapan = if (tanggal == DataTugas.kunciTanggal(sekarang)) "hari ini" else namaHari(tanggal)
             val asal = keg?.waktuJam?.ifEmpty { "tanpa jam" } ?: "?"

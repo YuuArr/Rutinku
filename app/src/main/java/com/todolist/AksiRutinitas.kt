@@ -45,7 +45,7 @@ object AksiRutinitas {
         val kelompok = repo(context).satu(aksi.idKelompok) ?: return null
         if (kelompok.daftarKegiatan.none { it.id == aksi.idKegiatan }) return null
         return when (aksi) {
-            is AksiAsisten.PindahHari -> simpanPengganti(context, kelompok, Pengganti(aksi.idKelompok, aksi.idKegiatan, aksi.tanggalAsal, aksi.tanggalBaru))
+            is AksiAsisten.PindahHari -> simpanPengganti(context, kelompok, Pengganti(aksi.idKelompok, aksi.idKegiatan, aksi.tanggalAsal, aksi.tanggalBaru, idKelompokTampil = aksi.idKelompokTujuan))
             is AksiAsisten.UbahJam -> simpanPengganti(context, kelompok, Pengganti(aksi.idKelompok, aksi.idKegiatan, aksi.tanggal, aksi.tanggal, aksi.jamBaru))
             is AksiAsisten.Tandai -> {
                 tandaiKegiatan(context, aksi.idKelompok, aksi.idKegiatan, true) ?: return null

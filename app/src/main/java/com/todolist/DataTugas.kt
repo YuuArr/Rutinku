@@ -353,10 +353,15 @@ object DataTugas {
                 val kunci = k.id to keg.id
                 val p = datang[kunci]
                 when {
-                    p != null -> hasil += KegiatanTerjadwal(
-                        k, if (p.jamBaru.isEmpty()) keg else keg.copy(waktuJam = p.jamBaru),
-                        pindahanDari = if (p.tanggalAsal == hari) null else singkatHari(p.tanggalAsal)
-                    )
+                    p != null -> {
+                        val tujuan = daftar.find { it.id == p.idKelompokTampil && it.id != k.id }
+                        hasil += KegiatanTerjadwal(
+                            k, if (p.jamBaru.isEmpty()) keg else keg.copy(waktuJam = p.jamBaru),
+                            // Pindah ke rutinitas lain: label rutinitas tujuan sudah cukup menjelaskan
+                            pindahanDari = if (p.tanggalAsal == hari || tujuan != null) null else singkatHari(p.tanggalAsal),
+                            tampilDi = tujuan
+                        )
+                    }
                     kunci in pergi -> Unit
                     keg in tampil -> hasil += KegiatanTerjadwal(k, keg)
                 }
@@ -492,8 +497,13 @@ object DataTugas {
         val kelompok: KelompokTugas,
         val kegiatan: ItemKegiatan,
         // Singkatan hari asal ("Sen") bila kegiatan dipindah sekali ke hari ini
-        val pindahanDari: String? = null
-    )
+        val pindahanDari: String? = null,
+        // Rutinitas tempat kegiatan tampil hari ini (pindah sekali ke rutinitas lain); null = [kelompok]
+        val tampilDi: KelompokTugas? = null
+    ) {
+        /** Rutinitas untuk label, warna & saringan. Aksi (centang, alarm) tetap memakai [kelompok]. */
+        val kelompokTampil: KelompokTugas get() = tampilDi ?: kelompok
+    }
 
     /**
      * Kegiatan yang sebaiknya dikerjakan berikutnya: yang sedang berlangsung, lalu yang berjam

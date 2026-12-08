@@ -2,6 +2,7 @@ package com.todolist.asisten
 
 import androidx.room.Dao
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -18,7 +19,9 @@ data class Pengganti(
     val idKegiatan: Int,
     val tanggalAsal: String,
     val tanggalBaru: String,
-    val jamBaru: String = ""
+    val jamBaru: String = "",
+    /** ≠ 0: di [tanggalBaru] kegiatan tampil sebagai bagian rutinitas ini (label, warna, saringan). */
+    @ColumnInfo(defaultValue = "0") val idKelompokTampil: Int = 0
 )
 
 @Dao

@@ -2,6 +2,7 @@ package com.todolist.asisten
 
 import com.todolist.DataTugas
 import com.todolist.ItemKegiatan
+import com.todolist.JenisJadwal
 import com.todolist.KelompokTugas
 import java.util.Calendar
 import java.util.Locale
@@ -45,8 +46,11 @@ object PenguraiPerintah {
         return when (kata) {
             in KATA_PINDAH -> {
                 RE_TARGET_HARI.find(sisa)?.let { m ->
-                    val tujuan = tanggalTujuan(m.groupValues[1], sekarang)
-                    hasil(sisa.substring(0, m.range.first), semua) { k, keg ->
+                    val kataHari = m.groupValues[1]
+                    val namaKeg = sisa.substring(0, m.range.first)
+                    pindahKeRutinitas(namaKeg, kataHari, semua, sekarang)?.let { return it }
+                    val tujuan = tanggalTujuan(kataHari, sekarang)
+                    hasil(namaKeg, semua) { k, keg ->
                         val asal = tanggalAsal(k, keg, sekarang) ?: return@hasil null
                         if (asal == tujuan) null else AksiAsisten.PindahHari(k.id, keg.id, asal, tujuan)
                     }
@@ -98,6 +102,41 @@ object PenguraiPerintah {
         }.ifEmpty {
             if (q.length >= 4) semuaKeg.filter { jarak(n(it.second), q) <= 1 } else emptyList()
         }
+    }
+
+    /**
+     * "pindah tidur ke jumat" dengan rutinitas bernama "Jumat" (atau, bila tidak ada, rutinitas berjadwal hari Jumat):
+     * pindah sekali ke rutinitas itu, pada hari terdekat (mulai hari asal) rutinitas itu menyala.
+     * null = tidak ada rutinitas tujuan lain → pindah tanggal biasa.
+     */
+    private fun pindahKeRutinitas(namaKeg: String, kataHari: String, semua: List<KelompokTugas>, sekarang: Calendar): HasilPerintah? {
+        val hariMinggu = HARI[kataHari] ?: return null
+        fun normal(s: String) = s.lowercase(Locale.ROOT).replace("jum'at", "jumat").trim()
+        val tujuan = semua.filter { normal(it.judul) == kataHari }.ifEmpty {
+            semua.filter { it.jenisJadwal == JenisJadwal.MINGGUAN && hariMinggu in it.hariPengulangan }
+        }
+        if (tujuan.isEmpty()) return null
+        val cocok = cocokkan(namaKeg, semua)
+        // Kegiatan yang rutinitasnya sendiri sudah rutinitas tujuan: cukup pindah tanggal
+        if (cocok.isEmpty() || cocok.any { (k, _) -> tujuan.any { it.id == k.id } }) return null
+        val aksi = cocok.flatMap { (k, keg) ->
+            val asal = tanggalAsal(k, keg, sekarang) ?: return@flatMap emptyList()
+            tujuan.mapNotNull { t ->
+                hariAktif(t, asal)?.let { baru -> AksiAsisten.PindahHari(k.id, keg.id, asal, baru, t.id) }
+            }
+        }
+        if (aksi.isEmpty()) return null
+        return HasilPerintah(aksi.singleOrNull(), if (aksi.size > 1) aksi else emptyList(), true)
+    }
+
+    /** Tanggal terdekat mulai [dari] (s.d. +6) saat rutinitas [k] menyala. */
+    private fun hariAktif(k: KelompokTugas, dari: String): String? {
+        val hari = DataTugas.parseKunciTanggal(dari)?.apply { set(Calendar.HOUR_OF_DAY, 12) } ?: return null
+        repeat(7) {
+            if (if (k.berjadwal()) k.terjadwalPada(hari) else k.isNotifAktif) return DataTugas.kunciTanggal(hari)
+            hari.add(Calendar.DATE, 1)
+        }
+        return null
     }
 
     /** Hari terdekat (hari ini s.d. +6) di mana kegiatan muncul di rutinitasnya. */

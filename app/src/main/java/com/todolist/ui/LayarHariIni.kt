@@ -89,7 +89,7 @@ fun sapaan(jam: Int): String = when (jam) {
 /** Saring lini waktu ke satu rutinitas ([idKelompok] null = semua). Acara kalender selalu ikut. */
 internal fun saringLini(baris: List<BarisLini>, idKelompok: Int?): List<BarisLini> =
     if (idKelompok == null) baris
-    else baris.filter { it !is BarisLini.Kegiatan || it.item.kelompok.id == idKelompok }
+    else baris.filter { it !is BarisLini.Kegiatan || it.item.kelompokTampil.id == idKelompok }
 
 /** Tinggi bagian header di bawah status bar; kartu Berikutnya menumpuk [TUMPUK_HEADER] ke atasnya. */
 private val TINGGI_HEADER = 184.dp
@@ -115,7 +115,7 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
     val berikutnya = remember(lini, sekarang) { DataTugas.kegiatanBerikutnya(lini, sekarang) }
     val selesai = lini.count { it.kegiatan.selesai }
     val gabungan = remember(lini, acara, sekarang) { gabungLini(lini, acara, sekarang) }
-    val kelompokLini = remember(lini) { lini.map { it.kelompok }.distinctBy { it.id } }
+    val kelompokLini = remember(lini) { lini.map { it.kelompokTampil }.distinctBy { it.id } }
     // Saringan yang rutinitasnya sudah tidak ada di lini hari ini dianggap "Semua"
     val saringanAktif = saringan?.takeIf { id -> kelompokLini.any { it.id == id } }
     val tampil = remember(gabungan, saringanAktif) { saringLini(gabungan, saringanAktif) }
@@ -171,9 +171,9 @@ fun LayarHariIni(vm: RutinkuViewModel, bukaDetail: (Int) -> Unit, bukaFokus: (In
                         kegiatan = baris.item.kegiatan,
                         status = DataTugas.statusKegiatan(baris.item.kegiatan, sekarang),
                         onCentang = { vm.tandai(baris.item.kelompok.id, baris.item.kegiatan.id, it) },
-                        keterangan = baris.item.kelompok.judul +
+                        keterangan = baris.item.kelompokTampil.judul +
                             (baris.item.pindahanDari?.let { " · Pindahan dari $it" } ?: ""),
-                        warnaKeterangan = warnaAksen(baris.item.kelompok.indeksWarna),
+                        warnaKeterangan = warnaAksen(baris.item.kelompokTampil.indeksWarna),
                         bentrok = baris.bentrok,
                         risiko = risiko[baris.item.kelompok.id to baris.item.kegiatan.id],
                         modifier = m
@@ -356,7 +356,7 @@ private fun KartuBerikutnya(
             Spacer(Modifier.height(4.dp))
             Text(item.kegiatan.nama, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                listOf(DataTugas.teksRentangJam(item.kegiatan), item.kelompok.judul).filter { it.isNotEmpty() }.joinToString(" · "),
+                listOf(DataTugas.teksRentangJam(item.kegiatan), item.kelompokTampil.judul).filter { it.isNotEmpty() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (risiko != null && risiko.peluang >= PrediksiRisiko.AMBANG_RAWAN) {

@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonElement
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
+import com.todolist.asisten.Pengganti
 import com.todolist.data.SesiFokus
 
 /** Isi file cadangan (format JSON yang bisa dibaca manusia). */
@@ -14,11 +15,13 @@ data class DataCadangan(
     val kelompok: List<KelompokTugas>,
     val riwayat: List<RiwayatKegiatan>,
     // Sejak format versi 2; cadangan versi 1 tidak memilikinya
-    val sesiFokus: List<SesiFokus> = emptyList()
+    val sesiFokus: List<SesiFokus> = emptyList(),
+    // Sejak format versi 5: jadwal pengganti dari asisten
+    val pengganti: List<Pengganti> = emptyList()
 ) {
     companion object {
         const val NAMA_APLIKASI = "Rutinku"
-        const val VERSI_FORMAT = 4
+        const val VERSI_FORMAT = 5
     }
 }
 
@@ -51,7 +54,8 @@ object Cadangan {
         val riwayat = obj.get("riwayat")?.let { bacaRiwayat(it) } ?: emptyList()
         val sesiFokus = obj.get("sesiFokus")?.let { bacaSesiFokus(it) } ?: emptyList()
         val tanggal = obj.get("tanggal")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-        return DataCadangan(tanggal = tanggal, kelompok = kelompok, riwayat = riwayat, sesiFokus = sesiFokus)
+        val pengganti = obj.get("pengganti")?.let { bacaPengganti(it) } ?: emptyList()
+        return DataCadangan(tanggal = tanggal, kelompok = kelompok, riwayat = riwayat, sesiFokus = sesiFokus, pengganti = pengganti)
     }
 
     private fun bacaRiwayat(elemen: JsonElement): List<RiwayatKegiatan> {
@@ -84,6 +88,25 @@ object Cadangan {
                 if (tanggal == null || DataTugas.parseKunciTanggal(tanggal) == null) return@mapNotNull null
                 // ID dibuat ulang oleh database saat dipulihkan
                 s.copy(id = 0, judulKelompok = judul.orEmpty(), namaKegiatan = nama.orEmpty())
+            } catch (_: JsonParseException) {
+                null
+            } catch (_: IllegalStateException) {
+                null
+            }
+        }
+    }
+
+    private fun bacaPengganti(elemen: JsonElement): List<Pengganti> {
+        if (!elemen.isJsonArray) return emptyList()
+        return elemen.asJsonArray.mapNotNull { baris ->
+            try {
+                val p = gson.fromJson(baris, Pengganti::class.java) ?: return@mapNotNull null
+                val asal: String? = p.tanggalAsal
+                val baru: String? = p.tanggalBaru
+                val jam: String? = p.jamBaru
+                if (asal == null || baru == null || DataTugas.parseKunciTanggal(asal) == null ||
+                    DataTugas.parseKunciTanggal(baru) == null) return@mapNotNull null
+                p.copy(jamBaru = jam.orEmpty())
             } catch (_: JsonParseException) {
                 null
             } catch (_: IllegalStateException) {

@@ -3,6 +3,7 @@ package com.todolist
 import com.google.gson.Gson
 import com.google.gson.JsonParseException
 import com.google.gson.reflect.TypeToken
+import com.todolist.asisten.Pengganti
 import java.util.Calendar
 import java.util.Locale
 
@@ -312,7 +313,9 @@ object DataTugas {
      * Menonaktifkan kelompok yang masa aktifnya habis dan menandai kegiatan hari ini yang
      * jamnya sudah lewat sebagai terlewat. Mengembalikan ID kelompok yang berubah.
      */
-    fun terapkanMasaAktifDanTerlewat(daftar: List<KelompokTugas>, sekarang: Calendar): Set<Int> {
+    fun terapkanMasaAktifDanTerlewat(
+        daftar: List<KelompokTugas>, sekarang: Calendar, pengganti: List<Pengganti> = emptyList()
+    ): Set<Int> {
         val berubah = mutableSetOf<Int>()
         for (kelompok in daftar.filter { it.isNotifAktif }) {
             val kadaluarsa = kelompok.waktuKadaluarsa
@@ -320,16 +323,59 @@ object DataTugas {
                 kelompok.isNotifAktif = false
                 kelompok.waktuKadaluarsa = null
                 berubah += kelompok.id
-                continue
             }
-            for (kegiatan in kelompok.kegiatanHariIni(sekarang)) {
-                if (!kegiatan.selesai && !kegiatan.tidakSelesai && isTerlewat(kegiatan, sekarang)) {
-                    kegiatan.tidakSelesai = true
-                    berubah += kelompok.id
-                }
+        }
+        // Jam efektif (termasuk pengganti): kegiatan yang dipindah pergi tidak ditandai, yang jamnya diubah memakai jam baru
+        for (item in kegiatanEfektif(daftar, sekarang, pengganti)) {
+            if (!item.kelompok.isNotifAktif) continue
+            val asli = item.kelompok.daftarKegiatan.find { it.id == item.kegiatan.id } ?: continue
+            if (!asli.selesai && !asli.tidakSelesai && isTerlewat(item.kegiatan, sekarang)) {
+                asli.tidakSelesai = true
+                berubah += item.kelompok.id
             }
         }
         return berubah
+    }
+
+    /**
+     * Kegiatan hari ini setelah jadwal pengganti diterapkan: kegiatan rutinitas aktif yang tidak dipindah pergi
+     * (jam diganti bila ada pengganti hari yang sama), ditambah kegiatan pindahan ke hari ini — walau rutinitasnya
+     * tidak aktif. Kegiatan pengganti berupa salinan; status selesai tetap di kegiatan asli.
+     */
+    fun kegiatanEfektif(daftar: List<KelompokTugas>, sekarang: Calendar, pengganti: List<Pengganti>): List<KegiatanTerjadwal> {
+        val hari = kunciTanggal(sekarang)
+        val pergi = pengganti.filter { it.tanggalAsal == hari && it.tanggalBaru != hari }.map { it.idKelompok to it.idKegiatan }.toSet()
+        val datang = pengganti.filter { it.tanggalBaru == hari }.associateBy { it.idKelompok to it.idKegiatan }
+        val hasil = mutableListOf<KegiatanTerjadwal>()
+        for (k in daftar) {
+            val tampil = if (k.isNotifAktif) k.kegiatanHariIni(sekarang) else emptyList()
+            for (keg in k.daftarKegiatan) {
+                val kunci = k.id to keg.id
+                val p = datang[kunci]
+                when {
+                    p != null -> hasil += KegiatanTerjadwal(
+                        k, if (p.jamBaru.isEmpty()) keg else keg.copy(waktuJam = p.jamBaru),
+                        pindahanDari = if (p.tanggalAsal == hari) null else singkatHari(p.tanggalAsal)
+                    )
+                    kunci in pergi -> Unit
+                    keg in tampil -> hasil += KegiatanTerjadwal(k, keg)
+                }
+            }
+        }
+        return hasil
+    }
+
+    private fun singkatHari(tanggal: String): String {
+        val hari = parseKunciTanggal(tanggal)?.get(Calendar.DAY_OF_WEEK) ?: return tanggal
+        return HARI_SEPEKAN.first { it.first == hari }.second
+    }
+
+    /** Buang pengganti yang tanggal barunya lewat > 14 hari atau kegiatannya sudah tidak ada. */
+    fun bersihkanPengganti(daftar: List<KelompokTugas>, pengganti: List<Pengganti>, hariIni: Calendar): List<Pengganti> {
+        val batas = kunciTanggal((hariIni.clone() as Calendar).apply { add(Calendar.DATE, -14) })
+        return pengganti.filter { p ->
+            p.tanggalBaru >= batas && daftar.any { k -> k.id == p.idKelompok && k.daftarKegiatan.any { it.id == p.idKegiatan } }
+        }
     }
 
     /**
@@ -414,7 +460,12 @@ object DataTugas {
     }
 
     /** Kegiatan hari ini dari satu kelompok aktif (status tampilan). */
-    data class KegiatanTerjadwal(val kelompok: KelompokTugas, val kegiatan: ItemKegiatan)
+    data class KegiatanTerjadwal(
+        val kelompok: KelompokTugas,
+        val kegiatan: ItemKegiatan,
+        // Singkatan hari asal ("Sen") bila kegiatan dipindah sekali ke hari ini
+        val pindahanDari: String? = null
+    )
 
     /**
      * Kegiatan yang sebaiknya dikerjakan berikutnya: yang sedang berlangsung, lalu yang berjam
@@ -433,20 +484,21 @@ object DataTugas {
      * Lini waktu hari ini: semua kegiatan yang berlaku hari ini dari kelompok aktif,
      * berjam diurutkan menurut jam, tanpa jam di akhir. Kegiatan yang ditunda ke besok disembunyikan.
      */
-    fun liniWaktuHariIni(daftar: List<KelompokTugas>, sekarang: Calendar): List<KegiatanTerjadwal> =
-        daftar.filter { it.isNotifAktif }
-            .flatMap { k -> k.kegiatanHariIni(sekarang).filter { !isDitunda(it, sekarang) }.map { KegiatanTerjadwal(k, it) } }
+    fun liniWaktuHariIni(
+        daftar: List<KelompokTugas>, sekarang: Calendar, pengganti: List<Pengganti> = emptyList()
+    ): List<KegiatanTerjadwal> =
+        kegiatanEfektif(daftar, sekarang, pengganti).filter { !isDitunda(it.kegiatan, sekarang) }
             .sortedWith(compareBy<KegiatanTerjadwal> { it.kegiatan.waktuJam.isEmpty() }.thenBy { it.kegiatan.waktuJam })
 
     /**
      * Ringkasan kegiatan hari ini dari kelompok yang aktif. Kegiatan yang ditunda ke besok
      * tidak dihitung. [berikutnya] = kegiatan berjam terdekat yang belum lewat & belum selesai.
      */
-    fun hitungRingkasanHariIni(daftar: List<KelompokTugas>, sekarang: Calendar): RingkasanHariIni {
-        val aktif = daftar.filter { it.isNotifAktif }
-        val kegiatanHariIni = aktif.flatMap { k ->
-            k.kegiatanHariIni(sekarang).filter { it.berlakuMulai <= sekarang.timeInMillis }
-        }
+    fun hitungRingkasanHariIni(
+        daftar: List<KelompokTugas>, sekarang: Calendar, pengganti: List<Pengganti> = emptyList()
+    ): RingkasanHariIni {
+        val efektif = kegiatanEfektif(daftar, sekarang, pengganti).filter { it.kegiatan.berlakuMulai <= sekarang.timeInMillis }
+        val kegiatanHariIni = efektif.map { it.kegiatan }
         val jamSekarang = String.format(
             Locale.ROOT, "%02d:%02d", sekarang.get(Calendar.HOUR_OF_DAY), sekarang.get(Calendar.MINUTE)
         )
@@ -454,7 +506,7 @@ object DataTugas {
             .filter { !it.selesai && !it.tidakSelesai && it.waktuJam.isNotEmpty() && it.waktuJam >= jamSekarang }
             .minByOrNull { it.waktuJam }
         return RingkasanHariIni(
-            jumlahKelompok = aktif.count { k -> k.kegiatanHariIni(sekarang).any { it.berlakuMulai <= sekarang.timeInMillis } },
+            jumlahKelompok = efektif.map { it.kelompok.id }.distinct().size,
             total = kegiatanHariIni.size,
             selesai = kegiatanHariIni.count { it.selesai },
             berikutnya = berikutnya
@@ -497,28 +549,31 @@ object DataTugas {
      * Hasil setiap kegiatan dari kelompok yang aktif pada [tanggal].
      * Kegiatan yang ditunda ("dimulai besok") pada tanggal itu dan belum selesai tidak dihitung.
      */
-    fun buatSnapshotRiwayat(daftar: List<KelompokTugas>, tanggal: String): List<RiwayatKegiatan> {
+    fun buatSnapshotRiwayat(
+        daftar: List<KelompokTugas>, tanggal: String, pengganti: List<Pengganti> = emptyList()
+    ): List<RiwayatKegiatan> {
         val hasil = mutableListOf<RiwayatKegiatan>()
         val kalenderTanggal = parseKunciTanggal(tanggal)
-        for (kelompok in daftar.filter { it.isNotifAktif }) {
-            val kegiatanHariItu = if (kalenderTanggal != null) {
-                kelompok.kegiatanHariIni(kalenderTanggal)
-            } else kelompok.daftarKegiatan
-            for (keg in kegiatanHariItu) {
-                val ditundaHariItu = keg.berlakuMulai > 0L &&
-                    kunciTanggal(Calendar.getInstance().apply { timeInMillis = keg.berlakuMulai }) == tanggal
-                if (ditundaHariItu && !keg.selesai) continue
-                hasil.add(
-                    RiwayatKegiatan(
-                        tanggal = tanggal,
-                        idKelompok = kelompok.id,
-                        judulKelompok = kelompok.judul,
-                        idKegiatan = keg.id,
-                        namaKegiatan = keg.nama,
-                        selesai = keg.selesai
-                    )
-                )
+        val pasangan = if (kalenderTanggal != null) {
+            // Status selesai ada di kegiatan asli, bukan salinan pengganti
+            kegiatanEfektif(daftar, kalenderTanggal, pengganti).map { t ->
+                t.kelompok to (t.kelompok.daftarKegiatan.find { it.id == t.kegiatan.id } ?: t.kegiatan)
             }
+        } else daftar.filter { it.isNotifAktif }.flatMap { k -> k.daftarKegiatan.map { k to it } }
+        for ((kelompok, keg) in pasangan) {
+            val ditundaHariItu = keg.berlakuMulai > 0L &&
+                kunciTanggal(Calendar.getInstance().apply { timeInMillis = keg.berlakuMulai }) == tanggal
+            if (ditundaHariItu && !keg.selesai) continue
+            hasil.add(
+                RiwayatKegiatan(
+                    tanggal = tanggal,
+                    idKelompok = kelompok.id,
+                    judulKelompok = kelompok.judul,
+                    idKegiatan = keg.id,
+                    namaKegiatan = keg.nama,
+                    selesai = keg.selesai
+                )
+            )
         }
         return hasil
     }

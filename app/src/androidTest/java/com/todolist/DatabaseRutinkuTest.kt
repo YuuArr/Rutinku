@@ -90,6 +90,19 @@ class DatabaseRutinkuTest {
     }
 
     @Test
+    fun migrasi5ke6_tabelPenggantiBaru() = runBlocking {
+        helper.createDatabase(NAMA_DB_6, 5).close()
+        helper.runMigrationsAndValidate(NAMA_DB_6, 6, true).close()
+        val db = Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, DatabaseRutinku::class.java, NAMA_DB_6
+        ).build()
+        val p = com.todolist.asisten.Pengganti(1, 1, "2026-12-07", "2026-12-10", "16:00")
+        db.penggantiDao().simpan(p)
+        assertEquals(listOf(p), db.penggantiDao().semua())
+        db.close()
+    }
+
+    @Test
     fun migrasi4ke5_rutinitasLamaJadiMingguan() = runBlocking {
         helper.createDatabase(NAMA_DB_5, 4).apply {
             execSQL(
@@ -132,5 +145,6 @@ class DatabaseRutinkuTest {
         const val NAMA_DB_3 = "uji-migrasi-3.db"
         const val NAMA_DB_4 = "uji-migrasi-4.db"
         const val NAMA_DB_5 = "uji-migrasi-5.db"
+        const val NAMA_DB_6 = "uji-migrasi-6.db"
     }
 }

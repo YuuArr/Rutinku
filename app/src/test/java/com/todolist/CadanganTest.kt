@@ -77,12 +77,32 @@ class CadanganTest {
             riwayat = emptyList()
         )
         val json = Cadangan.keJson(data)
-        assertTrue(Regex("\"versi\":\\s*4").containsMatchIn(json))
+        assertTrue(Regex("\"versi\":\\s*5").containsMatchIn(json))
         val k = Cadangan.dariJson(json)!!.kelompok
         assertEquals(JenisJadwal.TANGGAL, k[0].jenisJadwal)
         assertEquals("2026-12-20", k[0].tanggal)
         assertEquals(JenisJadwal.INTERVAL, k[1].jenisJadwal)
         assertEquals(3, k[1].intervalHari)
+    }
+
+    @Test
+    fun cadanganV5_penggantiBolakBalik() {
+        val p = com.todolist.asisten.Pengganti(1, 1, "2026-12-07", "2026-12-10", "16:00")
+        val data = contoh().copy(pengganti = listOf(p))
+        assertEquals(listOf(p), Cadangan.dariJson(Cadangan.keJson(data))!!.pengganti)
+    }
+
+    @Test
+    fun cadanganV4_tanpaPengganti_danBarisRusakDibuang() {
+        val json = """
+            {"aplikasi":"Rutinku","versi":5,"tanggal":"2026-12-06","kelompok":[],"riwayat":[],
+             "pengganti":[{"idKelompok":1,"idKegiatan":1,"tanggalAsal":"2026-12-07","tanggalBaru":"2026-12-10"},
+                          {"idKelompok":1}, 7]}
+        """.trimIndent()
+        val hasil = Cadangan.dariJson(json)!!
+        assertEquals(1, hasil.pengganti.size)
+        assertEquals("", hasil.pengganti[0].jamBaru)
+        assertTrue(Cadangan.dariJson("""{"aplikasi":"Rutinku","versi":4,"tanggal":"","kelompok":[]}""")!!.pengganti.isEmpty())
     }
 
     @Test

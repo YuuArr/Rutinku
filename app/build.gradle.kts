@@ -1,7 +1,14 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Nilai lokal (tidak di-commit): asisten.url = URL Worker asisten (lihat server/asisten/README.md)
+val propertiLokal = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -18,6 +25,8 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Kosong = fitur AI daring disembunyikan; aplikasi hanya memakai aturan di HP
+        buildConfigField("String", "URL_ASISTEN", "\"${propertiLokal.getProperty("asisten.url", "").trim()}\"")
     }
 
     buildTypes {
@@ -34,6 +43,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     sourceSets {
         // Skema Room dipakai MigrationTestHelper di instrumented test

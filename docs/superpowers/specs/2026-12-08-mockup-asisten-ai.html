@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Mockup Asisten AI — Rutinku</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;background:#e9e7f3;font-family:"Segoe UI",Roboto,system-ui,sans-serif;color:#222}
+h2{text-align:center;margin:8px 0 4px;font-size:18px}p.ket{text-align:center;margin:0 0 14px;color:#555;font-size:13px}
+.baris{display:flex;gap:28px;flex-wrap:wrap;justify-content:center;margin-bottom:34px}
+.hp{width:300px;height:620px;border-radius:38px;overflow:hidden;position:relative;border:8px solid #111;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.blob{position:absolute;border-radius:50%;filter:blur(50px)}
+.lapis{position:relative;height:100%;overflow:hidden}
+.kepala{height:176px;padding:20px;border-radius:0 0 34px 34px;background:linear-gradient(120deg,#06b6d4,#7c3aed 55%,#f43f5e);color:#fff;display:flex;align-items:center;gap:12px}
+.kepala .tgl{font-size:12px;opacity:.9}.kepala h1{margin:2px 0;font-size:24px}.kepala .sisa{font-size:12px;opacity:.9}
+.ring{width:62px;height:62px;border-radius:50%;border:6px solid rgba(255,255,255,.35);border-top-color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.isi{padding:0 14px;margin-top:-44px;position:relative}
+.kartu{border-radius:20px;padding:13px 14px;margin-bottom:10px}
+.lbl{font-size:10px;font-weight:800;letter-spacing:.06em;color:#22d3ee}
+.nm{font-size:16px;font-weight:700;margin:2px 0}.sub{font-size:11px;opacity:.7}
+.btns{display:flex;gap:6px;margin-top:9px}.b{flex:1;text-align:center;border-radius:16px;padding:7px 0;font-size:11px;font-weight:700}
+.bg{background:linear-gradient(90deg,#06b6d4,#7c3aed);color:#fff}
+.saran-kepala{display:flex;align-items:center;justify-content:space-between}
+.cuaca{font-size:10px;font-weight:700;padding:3px 8px;border-radius:12px}
+.item{padding:8px 0 2px}.item+.item{border-top:1px solid}
+.item .t{font-size:12px;line-height:1.35}.ai{color:#a78bfa;font-weight:800}
+.aksi{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
+.chip{font-size:10px;font-weight:700;padding:5px 11px;border-radius:14px}
+.jdl{font-size:12px;font-weight:700;color:#22d3ee;margin:6px 4px}
+.lini{border-radius:16px;padding:9px 12px;margin-bottom:6px;display:flex;align-items:center;gap:10px;font-size:12px}
+.lini .j{width:34px;opacity:.7;font-size:11px}.bar{width:3px;height:24px;border-radius:2px;background:#a855f7}
+.cek{margin-left:auto;width:18px;height:18px;border-radius:50%;border:2px solid rgba(160,160,200,.6)}
+.nav{position:absolute;left:14px;right:14px;bottom:12px;height:50px;border-radius:25px;display:flex;align-items:center;justify-content:space-around;font-size:11px}
+.pil{background:linear-gradient(90deg,#06b6d4,#7c3aed);color:#fff;padding:8px 14px;border-radius:18px;font-weight:700}
+.judulbar{padding:22px 18px 6px;font-size:20px;font-weight:700}
+.input{border-radius:16px;padding:11px 12px;font-size:12px;display:flex;align-items:center;gap:8px;border:1px solid}
+.prat{margin:6px 4px 0;font-size:11px;display:flex;flex-direction:column;gap:6px}
+.aksiprat{border-radius:14px;padding:9px 11px;font-size:12px;font-weight:600}
+.snack{position:absolute;left:14px;right:14px;bottom:72px;border-radius:12px;padding:10px 12px;font-size:11px;display:flex;justify-content:space-between}
+.set{border-radius:18px;padding:10px 14px;margin:0 14px 6px;display:flex;align-items:center;gap:10px}
+.set .a{flex:1}.set .h{font-size:12.5px;font-weight:600}.set .s{font-size:10.5px;opacity:.7;margin-top:1px}
+.sw{width:34px;height:19px;border-radius:10px;position:relative;flex-shrink:0}.sw::after{content:"";position:absolute;top:3px;width:13px;height:13px;border-radius:50%}
+.sw.on{background:#c4b5fd}.sw.on::after{right:3px;background:#2e1065}.sw.off{border:2px solid #777}.sw.off::after{left:2px;top:1px;background:#888}
+.catatan{margin:2px 18px 8px;font-size:10.5px;opacity:.7;line-height:1.4}
+/* gelap */
+.gelap{background:#0d0b1a;color:#eee}
+.gelap .kartu,.gelap .lini,.gelap .set{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.gelap .sorot{background:#1e183c;box-shadow:0 10px 36px rgba(124,58,237,.5)}
+.gelap .cuaca{background:rgba(34,211,238,.15);color:#67e8f9}.gelap .item+.item{border-color:rgba(255,255,255,.12)}
+.gelap .chip.ab{background:rgba(255,255,255,.1);color:#ddd}.gelap .chip.ok{background:#164e63;color:#a5f3fc}
+.gelap .b.t{background:#164e63;color:#a5f3fc}
+.gelap .nav{background:rgba(30,24,60,.85);border:1px solid rgba(255,255,255,.15)}
+.gelap .input{background:rgba(255,255,255,.08);border-color:#22d3ee}.gelap .aksiprat{background:rgba(167,139,250,.16);border:1px solid rgba(167,139,250,.4)}
+.gelap .snack{background:#e9e7f3;color:#1e1b2e}.gelap .snack b{color:#7c3aed}
+/* terang */
+.terang{background:#f4f2ff;color:#1e1b2e}
+.terang .kartu,.terang .lini,.terang .set{background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.9)}
+.terang .sorot{background:rgba(255,255,255,.97);box-shadow:0 10px 30px rgba(124,58,237,.25)}
+.terang .lbl,.terang .jdl{color:#0891b2}.terang .ai{color:#7c3aed}
+.terang .cuaca{background:#cffafe;color:#0e7490}.terang .item+.item{border-color:rgba(0,0,0,.08)}
+.terang .chip.ab{background:rgba(0,0,0,.06);color:#444}.terang .chip.ok{background:#cffafe;color:#155e75}
+.terang .b.t{background:#cffafe;color:#155e75}
+.terang .nav{background:rgba(255,255,255,.85);border:1px solid #fff}
+.terang .input{background:rgba(255,255,255,.7);border-color:#0891b2}.terang .aksiprat{background:#ede9fe;border:1px solid #c4b5fd}
+.terang .snack{background:#1e1b2e;color:#eee}.terang .snack b{color:#c4b5fd}
+</style></head><body>
+
+<h2>1 · Hari ini — kartu "Saran untukmu"</h2>
+<p class="ket">Di bawah kartu Berikutnya. Maksimal 2 saran; tanda ✦ = dari AI (Gemini), tanpa tanda = aturan offline. Tidak ada saran → kartu hilang.</p>
+<div class="baris">
+<div class="hp gelap"><div class="lapis">
+ <div class="blob" style="width:200px;height:200px;background:#7c3aed;left:-60px;top:260px;opacity:.55"></div>
+ <div class="blob" style="width:180px;height:180px;background:#06b6d4;right:-70px;top:420px;opacity:.45"></div>
+ <div class="kepala"><div style="flex:1"><div class="tgl">Selasa, 8 Desember</div><h1>Selamat pagi</h1><div class="sisa">4 kegiatan tersisa</div></div><div class="ring">25%</div></div>
+ <div class="isi">
+  <div class="kartu sorot"><div class="lbl">BERIKUTNYA · 20 MENIT LAGI</div><div class="nm">Olahraga</div><div class="sub">06:00 – 06:45 · Pagi</div>
+   <div class="btns"><div class="b bg">⏱ Mulai fokus</div><div class="b t">✓ Selesai</div></div></div>
+  <div class="kartu">
+   <div class="saran-kepala"><div class="lbl">✦ SARAN UNTUKMU</div><div class="cuaca">🌧 24° · hujan 05–07</div></div>
+   <div class="item"><div class="t"><span class="ai">✦</span> Hujan saat jam olahraga. Pindah <b>Olahraga</b> ke 16:00 hari ini?</div>
+    <div class="aksi"><span class="chip ab">Abaikan</span><span class="chip ok">Pindahkan</span></div></div>
+   <div class="item"><div class="t"><b>Baca</b> 3x terlewat minggu ini di 21:00. Biasanya kamu selesai sekitar 19:30 — geser?</div>
+    <div class="aksi"><span class="chip ab">Abaikan</span><span class="chip ok">Geser ke 19:30</span></div></div>
+  </div>
+  <div class="jdl">Lini waktu</div>
+  <div class="lini"><span class="j">06:00</span><span class="bar"></span>Olahraga<span class="cek"></span></div>
+ </div>
+ <div class="nav"><span class="pil">📅 Hari ini</span><span>☰</span><span>▮▮</span><span>⚙</span></div>
+</div></div>
+
+<div class="hp terang"><div class="lapis">
+ <div class="blob" style="width:200px;height:200px;background:#c4b5fd;left:-60px;top:260px;opacity:.8"></div>
+ <div class="blob" style="width:180px;height:180px;background:#67e8f9;right:-70px;top:420px;opacity:.7"></div>
+ <div class="kepala"><div style="flex:1"><div class="tgl">Selasa, 8 Desember</div><h1>Selamat pagi</h1><div class="sisa">4 kegiatan tersisa</div></div><div class="ring">25%</div></div>
+ <div class="isi">
+  <div class="kartu sorot"><div class="lbl">BERIKUTNYA · 20 MENIT LAGI</div><div class="nm">Olahraga</div><div class="sub">06:00 – 06:45 · Pagi</div>
+   <div class="btns"><div class="b bg">⏱ Mulai fokus</div><div class="b t">✓ Selesai</div></div></div>
+  <div class="kartu">
+   <div class="saran-kepala"><div class="lbl">✦ SARAN UNTUKMU</div><div class="cuaca">🌧 24° · hujan 05–07</div></div>
+   <div class="item"><div class="t"><span class="ai">✦</span> Hujan saat jam olahraga. Pindah <b>Olahraga</b> ke 16:00 hari ini?</div>
+    <div class="aksi"><span class="chip ab">Abaikan</span><span class="chip ok">Pindahkan</span></div></div>
+   <div class="item"><div class="t"><b>Baca</b> 3x terlewat minggu ini di 21:00. Biasanya kamu selesai sekitar 19:30 — geser?</div>
+    <div class="aksi"><span class="chip ab">Abaikan</span><span class="chip ok">Geser ke 19:30</span></div></div>
+  </div>
+  <div class="jdl">Lini waktu</div>
+  <div class="lini"><span class="j">06:00</span><span class="bar"></span>Olahraga<span class="cek"></span></div>
+ </div>
+ <div class="nav"><span class="pil">📅 Hari ini</span><span>☰</span><span>▮▮</span><span>⚙</span></div>
+</div></div>
+</div>
+
+<h2>2 · Tambah cepat — perintah</h2>
+<p class="ket">Kalimat perintah tampil sebagai satu baris aksi (bukan chip kegiatan). Setelah dikirim: snackbar dengan Urungkan.</p>
+<div class="baris">
+<div class="hp gelap"><div class="lapis">
+ <div class="blob" style="width:220px;height:220px;background:#7c3aed;left:-70px;top:120px;opacity:.5"></div>
+ <div class="blob" style="width:180px;height:180px;background:#f43f5e;right:-70px;top:380px;opacity:.3"></div>
+ <div class="judulbar">Hari ini</div>
+ <div style="padding:0 14px">
+  <div class="input">⚡ <span style="flex:1">pindah olahraga ke kamis</span>➤</div>
+  <div class="prat">
+   <div class="aksiprat"><span class="ai">✦</span> Pindah <b>Olahraga</b> (Pagi): Senin → <b>Kamis</b></div>
+   <div style="opacity:.6">Ketuk ➤ untuk menjalankan</div>
+  </div>
+  <div style="height:22px"></div>
+  <div class="input" style="border-color:rgba(255,255,255,.16)">⚡ <span style="flex:1;opacity:.85">tunda baca 1 jam</span><span style="opacity:.6">⋯</span></div>
+  <div class="prat"><div style="opacity:.7">✦ Memahami kalimat…</div></div>
+ </div>
+ <div class="snack"><span>Olahraga dipindah ke Kamis</span><b>URUNGKAN</b></div>
+ <div class="nav"><span class="pil">📅 Hari ini</span><span>☰</span><span>▮▮</span><span>⚙</span></div>
+</div></div>
+
+<div class="hp terang"><div class="lapis">
+ <div class="blob" style="width:220px;height:220px;background:#c4b5fd;left:-70px;top:120px;opacity:.8"></div>
+ <div class="blob" style="width:180px;height:180px;background:#fda4af;right:-70px;top:380px;opacity:.6"></div>
+ <div class="judulbar">Hari ini</div>
+ <div style="padding:0 14px">
+  <div class="input">⚡ <span style="flex:1">pindah olahraga ke kamis</span>➤</div>
+  <div class="prat">
+   <div class="aksiprat"><span class="ai">✦</span> Pindah <b>Olahraga</b> (Pagi): Senin → <b>Kamis</b></div>
+   <div style="opacity:.6">Ketuk ➤ untuk menjalankan</div>
+  </div>
+  <div style="height:22px"></div>
+  <div class="input" style="border-color:#fff">⚡ <span style="flex:1;opacity:.85">tunda baca 1 jam</span><span style="opacity:.6">⋯</span></div>
+  <div class="prat"><div style="opacity:.7">✦ Memahami kalimat…</div></div>
+ </div>
+ <div class="snack"><span>Olahraga dipindah ke Kamis</span><b>URUNGKAN</b></div>
+ <div class="nav"><span class="pil">📅 Hari ini</span><span>☰</span><span>▮▮</span><span>⚙</span></div>
+</div></div>
+</div>
+
+<h2>3 · Setelan — bagian "Asisten"</h2>
+<p class="ket">Tiga sakelar + penjelasan data yang dikirim.</p>
+<div class="baris">
+<div class="hp gelap"><div class="lapis">
+ <div class="blob" style="width:220px;height:220px;background:#7c3aed;left:-70px;top:150px;opacity:.5"></div>
+ <div class="blob" style="width:180px;height:180px;background:#06b6d4;right:-70px;top:400px;opacity:.4"></div>
+ <div class="judulbar">Setelan</div>
+ <div class="jdl" style="margin:10px 18px 6px">Asisten</div>
+ <div class="set"><div class="a"><div class="h">Saran cuaca</div><div class="s">Pakai lokasi perkiraan, dari Open-Meteo</div></div><div class="sw on"></div></div>
+ <div class="set"><div class="a"><div class="h">Saran dari kebiasaan</div><div class="s">Dihitung di HP dari riwayatmu</div></div><div class="sw on"></div></div>
+ <div class="set"><div class="a"><div class="h">AI online (Gemini) ✦</div><div class="s">Pahami kalimat bebas & susun saran</div></div><div class="sw off"></div></div>
+ <div class="catatan">Yang dikirim ke AI: nama kegiatan, jam, dan cuaca. Tanpa nama, lokasi tepat, atau catatan. Tanpa internet, saran tetap jalan dengan aturan offline.</div>
+ <div class="jdl" style="margin:10px 18px 6px">Ringkasan harian</div>
+ <div class="set"><div class="a"><div class="h">Ringkasan pagi</div><div class="s">07:00 — rencana + 1 saran teratas</div></div><div class="sw on"></div></div>
+ <div class="nav"><span>📅</span><span>☰</span><span>▮▮</span><span class="pil">⚙ Setelan</span></div>
+</div></div>
+
+<div class="hp terang"><div class="lapis">
+ <div class="blob" style="width:220px;height:220px;background:#c4b5fd;left:-70px;top:150px;opacity:.8"></div>
+ <div class="blob" style="width:180px;height:180px;background:#67e8f9;right:-70px;top:400px;opacity:.7"></div>
+ <div class="judulbar">Setelan</div>
+ <div class="jdl" style="margin:10px 18px 6px">Asisten</div>
+ <div class="set"><div class="a"><div class="h">Saran cuaca</div><div class="s">Pakai lokasi perkiraan, dari Open-Meteo</div></div><div class="sw on"></div></div>
+ <div class="set"><div class="a"><div class="h">Saran dari kebiasaan</div><div class="s">Dihitung di HP dari riwayatmu</div></div><div class="sw on"></div></div>
+ <div class="set"><div class="a"><div class="h">AI online (Gemini) ✦</div><div class="s">Pahami kalimat bebas & susun saran</div></div><div class="sw off"></div></div>
+ <div class="catatan">Yang dikirim ke AI: nama kegiatan, jam, dan cuaca. Tanpa nama, lokasi tepat, atau catatan. Tanpa internet, saran tetap jalan dengan aturan offline.</div>
+ <div class="jdl" style="margin:10px 18px 6px">Ringkasan harian</div>
+ <div class="set"><div class="a"><div class="h">Ringkasan pagi</div><div class="s">07:00 — rencana + 1 saran teratas</div></div><div class="sw on"></div></div>
+ <div class="nav"><span>📅</span><span>☰</span><span>▮▮</span><span class="pil">⚙ Setelan</span></div>
+</div></div>
+</div>
+</body></html>
